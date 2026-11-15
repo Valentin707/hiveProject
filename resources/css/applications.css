@@ -36,6 +36,8 @@ body {
 .return-link::before { color: #9daab3; content: "←"; font-size: 15px; }
 .return-link:hover, .return-link:focus-visible { color: #fff; outline: none; }
 .registry-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; margin-bottom: 24px; }
+.registry-header-actions { display: flex; align-items: center; gap: 16px; }
+.header-register-action { min-height: 37px; }
 .eyebrow { margin: 0 0 10px; color: #bc7783; font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; }
 h1 { margin: 0; font-size: clamp(25px, 4vw, 36px); font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; }
 .lead { margin: 12px 0 0; color: #858b93; font-size: 11px; line-height: 1.7; }
@@ -44,6 +46,17 @@ h1 { margin: 0; font-size: clamp(25px, 4vw, 36px); font-weight: 400; letter-spac
 .notice { margin: 0 0 16px; padding: 12px 15px; border: 1px solid; font-size: 10px; line-height: 1.6; }
 .notice.success { border-color: rgba(116, 173, 146, 0.38); color: #b8dec9; background: rgba(51, 95, 72, 0.14); }
 .notice.error { border-color: rgba(193, 111, 125, 0.42); color: #e895a0; background: rgba(103, 50, 62, 0.16); }
+
+.credential-panel { margin: 0 0 16px; padding: clamp(18px, 3vw, 25px); border: 1px solid rgba(212, 121, 139, 0.62); background: linear-gradient(145deg, rgba(54, 24, 32, 0.82), rgba(17, 13, 17, 0.96)); box-shadow: 0 0 30px rgba(180, 67, 87, 0.12), inset 0 1px rgba(255, 255, 255, 0.035); }
+.credential-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.credential-index { display: block; margin-bottom: 8px; color: #ed9aa8; font-size: 9px; letter-spacing: 0.18em; }
+.credential-heading h2 { color: #fff0f2; }
+.credential-heading p { margin: 9px 0 0; color: #c6aeb2; font-size: 10px; line-height: 1.6; }
+.credential-heading code { color: #fff; }
+.env-snippet { margin: 18px 0 0; padding: 15px; overflow-x: auto; border: 1px solid rgba(221, 162, 172, 0.28); color: #f5e9eb; background: rgba(5, 6, 8, 0.72); font-size: 10px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.copy-env-action { min-height: 34px; flex: 0 0 auto; padding: 0 12px; border: 1px solid rgba(234, 164, 175, 0.62); color: #fff0f2; background: rgba(152, 64, 80, 0.32); font: 500 8px/1 "SFMono-Regular", Consolas, "Liberation Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.copy-env-action:hover, .copy-env-action:focus-visible { border-color: #ffc0ca; outline: none; background: rgba(172, 71, 90, 0.52); }
+.copy-feedback { min-height: 12px; margin: 8px 0 0; color: #d8a8af; font-size: 8px; }
 
 .registry-panel {
     margin: 0 0 16px;
@@ -58,7 +71,6 @@ h1 { margin: 0; font-size: clamp(25px, 4vw, 36px); font-weight: 400; letter-spac
 h2 { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
 .panel-hint { padding-top: 3px; }
 
-.create-form { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.2fr) minmax(160px, 1fr) minmax(160px, 1fr) minmax(140px, 1fr) 70px minmax(135px, 1fr) auto; align-items: end; gap: 13px; }
 .field { min-width: 0; }
 .field label { display: block; margin: 0 0 8px; color: #9ea5ad; font-size: 9px; letter-spacing: 0.13em; text-transform: uppercase; }
 .field label span { color: #696f76; }
@@ -81,6 +93,8 @@ h2 { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: 0.1em; text-t
 .checkbox-label { display: flex !important; min-height: 41px; align-items: center; gap: 9px; margin: 0 !important; color: #bac1c7 !important; letter-spacing: 0.04em !important; white-space: nowrap; }
 .checkbox-label input { accent-color: #bd7582; }
 .field-error { display: block; margin-top: 6px; color: #e895a0; font-size: 9px; line-height: 1.4; }
+.field-help { display: block; margin-top: 7px; color: #777e87; font-size: 8px; line-height: 1.5; }
+.field[hidden] { display: none; }
 
 .primary-action, .delete-action, .status-badge, .edit-action, .secondary-action {
     min-height: 36px;
@@ -139,20 +153,25 @@ h2 { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: 0.1em; text-t
 .edit-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 17px 14px; }
 .edit-form .field input[type="text"], .edit-form .field input[type="url"], .edit-form .field input[type="number"], .edit-form .field select { min-height: 42px; }
 .edit-form .field-active { padding: 0; }
+.create-modal-form .field-auto-client { grid-column: 1 / -1; padding: 10px 12px; border: 1px solid rgba(173, 193, 207, 0.12); background: rgba(6, 8, 10, 0.32); }
 .modal-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 9px; padding-top: 8px; }
 .secondary-action { border-color: rgba(173, 193, 207, 0.2); color: #aeb6bd; }
 .secondary-action:hover, .secondary-action:focus-visible { border-color: rgba(173, 193, 207, 0.5); outline: none; color: #fff; background: rgba(173, 193, 207, 0.08); }
+.rotate-form { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 22px; padding-top: 17px; border-top: 1px solid rgba(173, 193, 207, 0.12); }
+.rotate-form p { margin: 0; color: #858c94; font-size: 8px; line-height: 1.6; }
+.rotate-action { min-height: 32px; flex: 0 0 auto; padding: 0 10px; border: 1px solid rgba(201, 112, 128, 0.42); color: #dc9ba5; background: rgba(103, 50, 62, 0.16); font: 500 8px/1 "SFMono-Regular", Consolas, "Liberation Mono", monospace; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.rotate-action:hover, .rotate-action:focus-visible { border-color: #e38f9c; outline: none; color: #fff; background: rgba(119, 50, 63, 0.34); }
 
-@media (max-width: 1200px) { .create-form { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 620px) {
     body { padding: 22px 14px 38px; }
     .registry-heading { display: block; }
-    .registry-count { display: inline-block; margin-top: 15px; }
-    .create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .field-description, .field-health-url { grid-column: 1 / -1; }
+    .registry-header-actions { justify-content: space-between; margin-top: 15px; }
+    .registry-count { display: inline-block; }
+    .credential-heading { display: block; }
+    .copy-env-action { margin-top: 14px; }
     .panel-hint { display: none; }
     .edit-form { grid-template-columns: 1fr; }
     .modal-actions { grid-column: auto; }
+    .create-modal-form .field-auto-client { grid-column: auto; }
+    .rotate-form { align-items: flex-start; flex-direction: column; }
 }
-
-@media (max-width: 420px) { .create-form { grid-template-columns: 1fr; } .field-description, .field-health-url { grid-column: auto; } }

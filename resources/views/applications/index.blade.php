@@ -16,8 +16,31 @@
                 <h1>Node Registry</h1>
                 <p class="lead">Register and configure the applications connected to this identity core.</p>
             </div>
-            <span class="registry-count">{{ $applications->count() }} REGISTERED NODES</span>
+            <div class="registry-header-actions">
+                <span class="registry-count">{{ $applications->count() }} REGISTERED NODES</span>
+                <button class="primary-action header-register-action" type="button" data-open-application-modal="create-application-modal" aria-haspopup="dialog">+ Register New Node</button>
+            </div>
         </header>
+
+        @php($generatedOAuthCredentials = session('generated_oauth_credentials'))
+
+        @if ($generatedOAuthCredentials)
+            <section class="credential-panel" aria-labelledby="credentials-heading" role="alert">
+                <div class="credential-heading">
+                    <div>
+                        <span class="credential-index">ONE-TIME SECURITY CREDENTIALS // COPY IMMEDIATELY TO SUB-APP .ENV</span>
+                        <h2 id="credentials-heading">Passport Client Credentials</h2>
+                        <p>Copy immediately to the sub-application <code>.env</code>. The client secret will not be shown again.</p>
+                    </div>
+                    <button class="copy-env-action" type="button" data-copy-env="generated-oauth-env">Copy .env</button>
+                </div>
+                <pre class="env-snippet"><code id="generated-oauth-env">HIVE_BASE_URL=https://hub.hive.test
+HIVE_CLIENT_ID={{ $generatedOAuthCredentials['client_id'] }}
+HIVE_CLIENT_SECRET={{ $generatedOAuthCredentials['plain_secret'] }}
+HIVE_REDIRECT_URI={{ $generatedOAuthCredentials['redirect_uri'] }}</code></pre>
+                <p class="copy-feedback" data-copy-env-feedback role="status" aria-live="polite"></p>
+            </section>
+        @endif
 
         @if (session('status'))
             <div class="notice success" role="status">{{ session('status') }}</div>
@@ -27,73 +50,96 @@
             <div class="notice error" role="alert">{{ $errors->first() }}</div>
         @endif
 
-        <section class="registry-panel create-panel" aria-labelledby="create-heading">
-            <div class="panel-heading">
-                <div>
-                    <span class="panel-index">01 // REGISTER</span>
-                    <h2 id="create-heading">New Satellite Application</h2>
-                </div>
-                <span class="panel-hint">DATABASE REGISTRY</span>
-            </div>
+        <dialog class="edit-modal create-modal" id="create-application-modal" data-application-modal @if (old('registry_modal') === 'create') data-open-on-load="true" @endif>
+            <section class="modal-panel" aria-labelledby="create-heading">
+                <header class="modal-heading">
+                    <div>
+                        <span class="panel-index">NODE // REGISTRATION</span>
+                        <h2 id="create-heading">New Satellite Application</h2>
+                    </div>
+                    <button class="modal-close" type="button" data-close-application-modal aria-label="Close create dialog">×</button>
+                </header>
 
-            <form class="create-form" method="POST" action="{{ route('applications.store') }}">
-                @csrf
+                <form class="edit-form create-modal-form" method="POST" action="{{ route('applications.store') }}">
+                    @csrf
+                    <input type="hidden" name="registry_modal" value="create">
 
-                <div class="field">
-                    <label for="name">Application name</label>
-                    <input id="name" name="name" type="text" value="{{ old('name') }}" maxlength="255" required>
-                    @error('name') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
+                    <div class="field">
+                        <label for="create-name">Application name</label>
+                        <input id="create-name" name="name" type="text" value="{{ old('name') }}" maxlength="255" required>
+                        @if (old('registry_modal') === 'create') @error('name') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
 
-                <div class="field">
-                    <label for="url">Application URL</label>
-                    <input id="url" name="url" type="url" value="{{ old('url') }}" placeholder="https://tasks.hive.test" maxlength="255" required>
-                    @error('url') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
+                    <div class="field">
+                        <label for="create-url">Application URL</label>
+                        <input id="create-url" name="url" type="url" value="{{ old('url') }}" placeholder="https://tasks.hive.test" maxlength="255" required>
+                        @if (old('registry_modal') === 'create') @error('url') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
 
-                <div class="field field-health-url">
-                    <label for="health_check_url">Health check URL <span>optional</span></label>
-                    <input id="health_check_url" name="health_check_url" type="url" value="{{ old('health_check_url') }}" placeholder="https://tasks.hive.test/up" maxlength="255">
-                    @error('health_check_url') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
+                    <div class="field">
+                        <label for="create-health-url">Health check URL <span>optional</span></label>
+                        <input id="create-health-url" name="health_check_url" type="url" value="{{ old('health_check_url') }}" placeholder="Defaults to application URL" maxlength="255">
+                        @if (old('registry_modal') === 'create') @error('health_check_url') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
 
-                <div class="field">
-                    <label for="oauth_client_id">Passport OAuth client <span>optional</span></label>
-                    <select id="oauth_client_id" name="oauth_client_id">
-                        <option value="">No linked OAuth client</option>
-                        @foreach ($oauthClients as $oauthClient)
-                            <option value="{{ $oauthClient->getKey() }}" @selected(old('oauth_client_id') === (string) $oauthClient->getKey())>
-                                {{ $oauthClient->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('oauth_client_id') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
+                    <div class="field">
+                        <label for="create-description">HUD subtitle <span>optional</span></label>
+                        <input id="create-description" name="description" type="text" value="{{ old('description') }}" maxlength="255" placeholder="Task orchestration">
+                        @if (old('registry_modal') === 'create') @error('description') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
 
-                <div class="field field-description">
-                    <label for="description">HUD subtitle <span>optional</span></label>
-                    <input id="description" name="description" type="text" value="{{ old('description') }}" maxlength="255" placeholder="Task orchestration">
-                    @error('description') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
+                    <div class="field">
+                        <label for="create-sort-order">Sort order</label>
+                        <input id="create-sort-order" name="sort_order" type="number" value="{{ old('sort_order', 0) }}" min="0" step="1" required>
+                        @if (old('registry_modal') === 'create') @error('sort_order') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
 
-                <div class="field field-order">
-                    <label for="sort_order">Sort order</label>
-                    <input id="sort_order" name="sort_order" type="number" value="{{ old('sort_order', 0) }}" min="0" step="1" required>
-                    @error('sort_order') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
+                    <div class="field field-active">
+                        <label class="checkbox-label" for="create-is-active">
+                            <input type="hidden" name="is_active" value="0">
+                            <input id="create-is-active" name="is_active" type="checkbox" value="1" @checked(old('is_active', true))>
+                            <span>Active on dashboard</span>
+                        </label>
+                        @if (old('registry_modal') === 'create') @error('is_active') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
 
-                <div class="field field-active">
-                    <label class="checkbox-label" for="create-is-active">
-                        <input type="hidden" name="is_active" value="0">
-                        <input id="create-is-active" name="is_active" type="checkbox" value="1" @checked(old('is_active', true))>
-                        <span>Active on dashboard</span>
-                    </label>
-                    @error('is_active') <span class="field-error">{{ $message }}</span> @enderror
-                </div>
+                    <div class="field field-auto-client">
+                        <label class="checkbox-label" for="auto-generate-client">
+                            <input type="hidden" name="auto_generate_client" value="0">
+                            <input id="auto-generate-client" name="auto_generate_client" type="checkbox" value="1" data-auto-generate-client @checked(old('auto_generate_client', true))>
+                            <span>Generate Passport OAuth client</span>
+                        </label>
+                        <small class="field-help">Creates an authorization-code client and reveals its secret once.</small>
+                        @if (old('registry_modal') === 'create') @error('auto_generate_client') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
 
-                <button class="primary-action" type="submit">Register node</button>
-            </form>
-        </section>
+                    <div class="field" data-generated-client-field @if (! old('auto_generate_client', true)) hidden @endif>
+                        <label for="create-redirect-uri">OAuth redirect URI <span>optional</span></label>
+                        <input id="create-redirect-uri" name="redirect_uri" type="url" value="{{ old('redirect_uri') }}" placeholder="Defaults to {application URL}/auth/callback" maxlength="255">
+                        @if (old('registry_modal') === 'create') @error('redirect_uri') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
+
+                    <div class="field" data-manual-client-field @if (old('auto_generate_client', true)) hidden @endif>
+                        <label for="create-oauth-client">Existing Passport client <span>optional</span></label>
+                        <select id="create-oauth-client" name="oauth_client_id">
+                            <option value="">No linked OAuth client</option>
+                            @foreach ($oauthClients as $oauthClient)
+                                <option value="{{ $oauthClient->getKey() }}" @selected(old('oauth_client_id') === (string) $oauthClient->getKey())>
+                                    {{ $oauthClient->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <small class="field-help">Used when automatic client generation is disabled.</small>
+                        @if (old('registry_modal') === 'create') @error('oauth_client_id') <span class="field-error">{{ $message }}</span> @enderror @endif
+                    </div>
+
+                    <footer class="modal-actions">
+                        <button class="secondary-action" type="button" data-close-application-modal>Cancel</button>
+                        <button class="primary-action" type="submit">Register node</button>
+                    </footer>
+                </form>
+            </section>
+        </dialog>
 
         <section class="registry-panel nodes-panel" aria-labelledby="nodes-heading">
             <div class="panel-heading">
@@ -225,6 +271,12 @@
                                     <button class="secondary-action" type="button" data-close-application-modal>Cancel</button>
                                     <button class="primary-action" type="submit">Save node</button>
                                 </footer>
+                            </form>
+
+                            <form class="rotate-form" method="POST" action="{{ route('applications.rotate-secret', $application) }}" data-confirm-secret-rotation data-application-name="{{ $application->name }}">
+                                @csrf
+                                <p>Rotating creates a new one-time secret. Update the sub-application environment; the previous secret will stop working.</p>
+                                <button class="rotate-action" type="submit">{{ $application->oauth_client_id ? 'Rotate OAuth secret' : 'Generate OAuth client' }}</button>
                             </form>
                         </section>
                     </dialog>

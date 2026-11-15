@@ -6,11 +6,17 @@ use App\Models\Application;
 use App\Models\Passport\Client;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Laravel\Passport\Client as PassportClient;
+use Laravel\Passport\ClientRepository;
+use RuntimeException;
 
 class ApplicationController extends Controller
 {
-    public function index(): View
+    public function __construct(private readonly ClientRepository $clientRepository) {}
+
+    public function index(): Response
     {
         $applications = Application::query()
             ->orderBy('sort_order')
@@ -20,16 +26,83 @@ class ApplicationController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        return view('applications.index', compact('applications', 'oauthClients'));
+        return response()
+            ->view('applications.index', compact('applications', 'oauthClients'))
+            ->header('Cache-Control', 'no-store, private');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate($this->rules());
+        $validated = $request->validate([
+            ...$this->rules(),
+            'auto_generate_client' => ['nullable', 'boolean'],
+            'redirect_uri' => ['nullable', 'url:http,https', 'max:255'],
+        ]);
 
-        Application::query()->create($validated);
+        $autoGenerateClient = $request->boolean('auto_generate_client');
+        $redirectUri = ($validated['redirect_uri'] ?? null) ?: rtrim($validated['url'], '/').'/auth/callback';
+        $generatedCredentials = null;
+
+        DB::transaction(function () use ($validated, $autoGenerateClient, $redirectUri, &$generatedCredentials): void {
+            $application = Application::query()->create([
+                'name' => $validated['name'],
+                'url' => $validated['url'],
+                'health_check_url' => $validated['health_check_url'] ?? null,
+                'description' => $validated['description'] ?? null,
+                'sort_order' => $validated['sort_order'],
+                'is_active' => $validated['is_active'],
+                'oauth_client_id' => $autoGenerateClient ? null : ($validated['oauth_client_id'] ?? null),
+            ]);
+
+            if ($autoGenerateClient) {
+                $client = $this->clientRepository->createAuthorizationCodeGrantClient(
+                    $application->name,
+                    [$redirectUri],
+                );
+
+                $application->update(['oauth_client_id' => $client->getKey()]);
+                $generatedCredentials = $this->credentials($client, $redirectUri);
+            }
+        });
+
+        if ($generatedCredentials !== null) {
+            $request->session()->flash('generated_oauth_credentials', $generatedCredentials);
+        }
 
         return to_route('applications.index')->with('status', 'Satellite application registered.');
+    }
+
+    public function rotateSecret(Request $request, Application $application): RedirectResponse
+    {
+        $linkedClient = $application->oauth_client_id
+            ? $this->clientRepository->find($application->oauth_client_id)
+            : null;
+
+        $redirectUris = $linkedClient?->redirect_uris ?? [];
+        $redirectUri = $redirectUris[0] ?? rtrim($application->url, '/').'/auth/callback';
+        $client = $linkedClient && ! $linkedClient->revoked ? $linkedClient : null;
+
+        $credentials = DB::transaction(function () use ($application, $client, $redirectUri): array {
+            if ($client === null) {
+                $client = $this->clientRepository->createAuthorizationCodeGrantClient(
+                    $application->name,
+                    [$redirectUri],
+                );
+
+                $application->update(['oauth_client_id' => $client->getKey()]);
+            } elseif (! $this->clientRepository->regenerateSecret($client)) {
+                throw new RuntimeException('The Passport client secret could not be rotated.');
+            }
+
+            return $this->credentials($client, $redirectUri);
+        });
+
+        $request->session()->flash('generated_oauth_credentials', $credentials);
+
+        return to_route('applications.index')->with(
+            'status',
+            'OAuth client credentials generated. Update the linked sub-application environment immediately.',
+        );
     }
 
     public function update(Request $request, Application $application): RedirectResponse
@@ -70,6 +143,22 @@ class ApplicationController extends Controller
             'sort_order' => ['required', 'integer', 'min:0'],
             'is_active' => ['required', 'boolean'],
             'oauth_client_id' => ['nullable', 'string', 'exists:oauth_clients,id'],
+        ];
+    }
+
+    /**
+     * @return array{client_id: string, plain_secret: string, redirect_uri: string}
+     */
+    private function credentials(PassportClient $client, string $redirectUri): array
+    {
+        if ($client->plainSecret === null) {
+            throw new RuntimeException('Passport did not expose the generated client secret.');
+        }
+
+        return [
+            'client_id' => (string) $client->getKey(),
+            'plain_secret' => $client->plainSecret,
+            'redirect_uri' => $redirectUri,
         ];
     }
 }

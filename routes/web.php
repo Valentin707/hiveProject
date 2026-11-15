@@ -29,6 +29,7 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::put('/applications/{application}', [ApplicationController::class, 'update'])->name('applications.update');
         Route::delete('/applications/{application}', [ApplicationController::class, 'destroy'])->name('applications.destroy');
         Route::patch('/applications/{application}/toggle', [ApplicationController::class, 'toggle'])->name('applications.toggle');
+        Route::post('/applications/{application}/rotate-secret', [ApplicationController::class, 'rotateSecret'])->name('applications.rotate-secret');
 
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');

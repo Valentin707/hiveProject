@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\TwoFactorEmailCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
+use Throwable;
 
 class LoginController extends Controller
 {
@@ -15,19 +19,78 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, TwoFactorEmailCode $emailCodes): RedirectResponse
     {
-        $credentials = $request->validate([
+        $validated = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'remember' => ['nullable', 'boolean'],
         ]);
+        $credentials = [
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+        ];
 
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::validate($credentials)) {
             return back()
                 ->withErrors(['email' => 'The supplied credentials could not be verified.'])
                 ->onlyInput('email');
         }
 
+        $user = User::query()->where('email', $credentials['email'])->first();
+
+        if (! $user instanceof User) {
+            return back()
+                ->withErrors(['email' => 'The supplied credentials could not be verified.'])
+                ->onlyInput('email');
+        }
+
+        $remember = $request->boolean('remember');
+        $previousUserId = $request->session()->get('two_factor.user_id');
+
+        if (is_string($previousUserId)) {
+            Cache::forget('2fa_email_otp:'.$previousUserId);
+        }
+
+        $request->session()->forget([
+            'two_factor.user_id',
+            'two_factor.remember',
+            'two_factor.started_at',
+        ]);
+
+        if ($user->hasEnabledTwoFactor()) {
+            $intendedUrl = $request->session()->get('url.intended');
+            $request->session()->regenerate();
+            if (is_string($intendedUrl)) {
+                $request->session()->put('url.intended', $intendedUrl);
+            }
+            $request->session()->put([
+                'two_factor.user_id' => (string) $user->getKey(),
+                'two_factor.remember' => $remember,
+                'two_factor.started_at' => now()->timestamp,
+            ]);
+
+            if ($user->two_factor_method === 'email') {
+                try {
+                    $emailCodes->send($user, 'login');
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $request->session()->forget([
+                        'two_factor.user_id',
+                        'two_factor.remember',
+                        'two_factor.started_at',
+                    ]);
+
+                    return back()
+                        ->withErrors(['email' => 'The verification email could not be sent. Please try again.'])
+                        ->onlyInput('email');
+                }
+            }
+
+            return to_route('two-factor.challenge');
+        }
+
+        Auth::login($user, $remember);
         $request->session()->regenerate();
 
         return redirect()->intended('/');

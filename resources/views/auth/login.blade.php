@@ -26,6 +26,11 @@
             <label for="password">Password</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required>
 
+            <label class="remember-option" for="remember">
+                <input id="remember" name="remember" type="checkbox" value="1" @checked(old('remember'))>
+                <span>Keep this session connected</span>
+            </label>
+
             <button type="submit">System Authenticate</button>
         </form>
 

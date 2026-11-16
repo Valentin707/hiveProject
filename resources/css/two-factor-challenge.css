@@ -1,0 +1,59 @@
+:root {
+    color-scheme: dark;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    color: #e8e9eb;
+    background: #0a0a0c;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    min-height: 100vh;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(71, 82, 94, 0.19), transparent 58%),
+        linear-gradient(rgba(157, 179, 196, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(157, 179, 196, 0.035) 1px, transparent 1px),
+        #0a0a0c;
+    background-size: auto, 52px 52px, 52px 52px, auto;
+}
+
+main {
+    width: min(100%, 440px);
+    padding: 40px;
+    border: 1px solid #34363b;
+    background: rgba(16, 17, 20, 0.94);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+}
+
+.eyebrow { margin: 0 0 28px; color: #ff5361; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; }
+h1 { margin: 0 0 11px; font-size: clamp(23px, 6vw, 29px); font-weight: 500; letter-spacing: -0.04em; }
+.intro { margin: 0 0 27px; color: #8f9299; font-size: 11px; line-height: 1.8; }
+.intro strong { color: #cfd1d5; font-weight: 500; }
+.error, .status { margin: 0 0 18px; padding: 11px 12px; font-size: 10px; line-height: 1.6; }
+.error { border: 1px solid rgba(255, 83, 97, 0.32); color: #ff8992; background: rgba(103, 35, 46, 0.18); }
+.status { border: 1px solid rgba(116, 173, 146, 0.3); color: #b8dec9; background: rgba(51, 95, 72, 0.14); }
+
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 20px; border: 1px solid #34363b; }
+.mode-button { min-height: 37px; padding: 0 8px; border: 0; color: #777b83; background: transparent; font: inherit; font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.mode-button + .mode-button { border-left: 1px solid #34363b; }
+.mode-button.is-active { color: #f3dadd; background: rgba(103, 50, 62, 0.3); }
+.mode-button:focus-visible { outline: 1px solid #ff5361; outline-offset: -2px; }
+
+.challenge-field label { display: block; margin: 0 0 9px; color: #aeb1b8; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; }
+.challenge-field input { width: 100%; height: 48px; margin: 0 0 19px; padding: 0 13px; border: 1px solid #34363b; border-radius: 0; outline: 0; color: #f3f3f4; background: #0a0a0c; font: inherit; font-size: 14px; letter-spacing: 0.28em; }
+.challenge-field input:focus { border-color: #ff5361; box-shadow: 0 0 0 1px rgba(255, 83, 97, 0.32); }
+.challenge-form > button { width: 100%; min-height: 47px; border: 1px solid #ff5361; color: #0a0a0c; background: #ff5361; font: inherit; font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.challenge-form > button:hover { border-color: #ff7380; background: #ff7380; }
+.resend-form { margin-top: 12px; }
+.resend-form button { width: 100%; min-height: 39px; border: 1px solid rgba(173, 193, 207, 0.2); color: #aab1b8; background: transparent; font: inherit; font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.resend-form button:hover, .resend-form button:focus-visible { border-color: rgba(207, 135, 148, 0.62); outline: none; color: #fff; }
+.footer { margin: 25px 0 0; color: #61646b; font-size: 9px; letter-spacing: 0.08em; }
+
+@media (max-width: 480px) {
+    main { padding: 32px 24px; }
+}

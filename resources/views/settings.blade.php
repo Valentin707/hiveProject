@@ -142,20 +142,114 @@
                     </div>
                 </div>
 
-                <div class="security-state">
-                    <span class="state-badge {{ $twoFactorEnabled ? 'active' : '' }}">
-                        2FA PROTOCOL: {{ $twoFactorEnabled ? 'ACTIVE' : 'STANDBY' }}
-                    </span>
-                    <label class="toggle-wrap" for="two-factor-toggle">
-                        <input id="two-factor-toggle" type="checkbox" disabled @checked($twoFactorEnabled)>
-                        <span>{{ $twoFactorEnabled ? 'Confirmed' : 'Scheduled for future activation' }}</span>
-                    </label>
-                </div>
+                @error('two_factor')
+                    <div class="alert alert-error" role="alert">{{ $message }}</div>
+                @enderror
+
+                @if ($newRecoveryCodes)
+                    <div class="recovery-panel" role="status">
+                        <p class="panel-index">ONE-TIME DISPLAY // STORE THESE OFFLINE</p>
+                        <h3>Emergency Recovery Codes</h3>
+                        <p class="panel-copy">Each code can be used once. This list will disappear after you leave this page.</p>
+                        <ul class="recovery-list">
+                            @foreach ($newRecoveryCodes as $recoveryCode)
+                                <li>{{ $recoveryCode }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 @if ($twoFactorEnabled)
-                    <p class="schedule-note">Confirmed {{ $user->two_factor_confirmed_at->format('Y-m-d H:i') }}. Two-factor management will be available in a future security update.</p>
+                    <div class="security-state">
+                        <span class="state-badge active">2FA PROTOCOL: ACTIVE</span>
+                        <span class="state-badge method-badge">METHOD: {{ strtoupper($twoFactorMethod) }}</span>
+                    </div>
+                    <p class="schedule-note">Confirmed {{ $user->two_factor_confirmed_at->format('Y-m-d H:i') }}. Keep your recovery codes somewhere secure in case your primary factor is unavailable.</p>
+
+                    <div class="security-actions">
+                        <form method="POST" action="{{ route('settings.2fa.recovery-codes') }}" class="security-form">
+                            @csrf
+                            <h3>Regenerate Recovery Codes</h3>
+                            <p class="panel-copy">This invalidates all previously issued recovery codes.</p>
+                            <div class="field">
+                                <label for="recovery_current_password">Confirm current password</label>
+                                <input id="recovery_current_password" name="current_password" type="password" autocomplete="current-password" required>
+                                @error('current_password') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+                            <button class="action" type="submit">Generate new codes</button>
+                        </form>
+
+                        <form method="POST" action="{{ route('settings.2fa.disable') }}" class="security-form danger-panel">
+                            @csrf
+                            <h3>Disable Two-Factor Authentication</h3>
+                            <p class="panel-copy">Your account will return to password-only authentication.</p>
+                            <div class="field">
+                                <label for="disable_current_password">Confirm current password</label>
+                                <input id="disable_current_password" name="current_password" type="password" autocomplete="current-password" required>
+                                @error('current_password') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+                            <button class="danger-action" type="submit">Disable 2FA</button>
+                        </form>
+                    </div>
                 @else
-                    <p class="schedule-note">The 2FA protocol is not active. Enrollment controls are scheduled for a future security update.</p>
+                    <div class="security-state">
+                        <span class="state-badge">2FA PROTOCOL: STANDBY</span>
+                        <span class="schedule-note">Choose an authentication method to begin enrollment.</span>
+                    </div>
+
+                    @if ($twoFactorSetupMethod === 'totp' && $twoFactorSetupQrSvg)
+                        <div class="setup-panel">
+                            <div>
+                                <p class="panel-index">AUTHENTICATOR APP // PENDING</p>
+                                <h3>Scan this QR code</h3>
+                                <p class="panel-copy">Add the account to an authenticator app, then enter its current six-digit code below. Setup expires after ten minutes.</p>
+                                <div class="secret-block">
+                                    <span>MANUAL SETUP KEY</span>
+                                    <code>{{ $twoFactorSetupSecret }}</code>
+                                </div>
+                            </div>
+                            <div class="qr-code" aria-label="Authenticator setup QR code">{!! $twoFactorSetupQrSvg !!}</div>
+                        </div>
+                        <form method="POST" action="{{ route('settings.2fa.confirm') }}" class="confirm-form">
+                            @csrf
+                            <div class="field">
+                                <label for="setup_totp_code">Authenticator code</label>
+                                <input id="setup_totp_code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                                @error('code') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+                            <button class="action" type="submit">Confirm and activate</button>
+                        </form>
+                    @elseif ($twoFactorSetupMethod === 'email')
+                        <div class="setup-panel email-setup">
+                            <div>
+                                <p class="panel-index">EMAIL OTP // PENDING</p>
+                                <h3>Verify email delivery</h3>
+                                <p class="panel-copy">A six-digit confirmation code was sent to <strong>{{ $user->email }}</strong>. Setup expires after ten minutes.</p>
+                            </div>
+                        </div>
+                        <form method="POST" action="{{ route('settings.2fa.confirm') }}" class="confirm-form">
+                            @csrf
+                            <div class="field">
+                                <label for="setup_email_code">Email confirmation code</label>
+                                <input id="setup_email_code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                                @error('code') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+                            <button class="action" type="submit">Confirm and activate</button>
+                        </form>
+                    @else
+                        <form method="POST" action="{{ route('settings.2fa.enable') }}" class="enable-form">
+                            @csrf
+                            <div class="field">
+                                <label for="two_factor_method">Authentication method</label>
+                                <select id="two_factor_method" name="method" required>
+                                    <option value="totp" @selected(old('method', 'totp') === 'totp')>Authenticator app (TOTP)</option>
+                                    <option value="email" @selected(old('method') === 'email')>Email one-time passcode</option>
+                                </select>
+                                @error('method') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+                            <button class="action" type="submit">Initialize 2FA enrollment</button>
+                        </form>
+                    @endif
                 @endif
             </section>
         </div>

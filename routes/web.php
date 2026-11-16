@@ -5,12 +5,17 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClusterHealthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\TwoFactorChallengeController;
+use App\Http\Controllers\TwoFactorSettingsController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->name('login.store');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:5,1')->name('login.store');
+    Route::get('/2fa/challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.challenge');
+    Route::post('/2fa/challenge', [TwoFactorChallengeController::class, 'verify'])->middleware('throttle:5,1')->name('two-factor.verify');
+    Route::post('/2fa/challenge/email', [TwoFactorChallengeController::class, 'sendEmailCode'])->middleware('throttle:3,10')->name('two-factor.challenge.email');
 });
 
 Route::middleware(['auth', 'auth.session'])->group(function (): void {
@@ -22,6 +27,10 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::patch('/settings/profile', [SettingsController::class, 'updateProfile'])->name('settings.profile.update');
     Route::put('/settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password.update');
     Route::delete('/settings/tokens/{tokenId}', [SettingsController::class, 'revokeToken'])->name('settings.tokens.revoke');
+    Route::post('/settings/2fa/enable', [TwoFactorSettingsController::class, 'enable'])->middleware('throttle:5,1')->name('settings.2fa.enable');
+    Route::post('/settings/2fa/confirm', [TwoFactorSettingsController::class, 'confirm'])->middleware('throttle:5,1')->name('settings.2fa.confirm');
+    Route::post('/settings/2fa/recovery-codes', [TwoFactorSettingsController::class, 'regenerateRecoveryCodes'])->middleware('throttle:5,1')->name('settings.2fa.recovery-codes');
+    Route::post('/settings/2fa/disable', [TwoFactorSettingsController::class, 'disable'])->middleware('throttle:5,1')->name('settings.2fa.disable');
 
     Route::middleware('can:admin')->group(function (): void {
         Route::get('/applications', [ApplicationController::class, 'index'])->name('applications.index');

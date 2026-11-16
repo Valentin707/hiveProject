@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TwoFactorEmailCode;
+use App\Services\TwoFactorQrCode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -13,7 +16,7 @@ use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TwoFactorEmailCode $emailCodes, TwoFactorQrCode $qrCode): View
     {
         $user = $request->user();
         $tokens = $user->tokens()
@@ -26,10 +29,49 @@ class SettingsController extends Controller
             ->latest('created_at')
             ->get();
 
+        $setupMethod = $request->session()->get('two_factor.setup.method');
+        $setupStartedAt = (int) $request->session()->get('two_factor.setup.started_at', 0);
+        $setupSecret = null;
+        $setupQrSvg = null;
+
+        if ($user->hasEnabledTwoFactor()) {
+            $emailCodes->forget($user, 'setup');
+            $request->session()->forget([
+                'two_factor.setup.method',
+                'two_factor.setup.secret',
+                'two_factor.setup.started_at',
+            ]);
+            $setupMethod = null;
+        } elseif (
+            ! in_array($setupMethod, ['totp', 'email'], true)
+            || $setupStartedAt === 0
+            || now()->timestamp - $setupStartedAt > 600
+        ) {
+            $emailCodes->forget($user, 'setup');
+            $request->session()->forget([
+                'two_factor.setup.method',
+                'two_factor.setup.secret',
+                'two_factor.setup.started_at',
+            ]);
+            $setupMethod = null;
+        } elseif ($setupMethod === 'totp') {
+            $encryptedSecret = $request->session()->get('two_factor.setup.secret');
+
+            if (is_string($encryptedSecret) && $encryptedSecret !== '') {
+                $setupSecret = Crypt::decryptString($encryptedSecret);
+                $setupQrSvg = $qrCode->svg($user->email, $setupSecret);
+            }
+        }
+
         return view('settings', [
             'user' => $user,
             'tokens' => $tokens,
-            'twoFactorEnabled' => $user->two_factor_confirmed_at !== null,
+            'twoFactorEnabled' => $user->hasEnabledTwoFactor(),
+            'twoFactorMethod' => $user->two_factor_method,
+            'twoFactorSetupMethod' => $setupMethod,
+            'twoFactorSetupSecret' => $setupSecret,
+            'twoFactorSetupQrSvg' => $setupQrSvg,
+            'newRecoveryCodes' => $request->session()->get('two_factor_new_recovery_codes'),
         ]);
     }
 

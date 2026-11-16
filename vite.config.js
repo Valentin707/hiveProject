@@ -11,6 +11,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/dashboard.js',
                 'resources/js/login.js',
+                'resources/js/two-factor-challenge.js',
                 'resources/css/settings.css',
                 'resources/css/errors.css',
                 'resources/js/applications.js',

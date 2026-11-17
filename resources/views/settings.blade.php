@@ -252,6 +252,43 @@
                     @endif
                 @endif
             </section>
+
+            <section class="panel panel-wide" aria-labelledby="telemetry-heading">
+                <div class="panel-head">
+                    <div>
+                        <span class="panel-index">05 // ACCESS EVENTS</span>
+                        <h2 id="telemetry-heading">Recent Access Telemetry</h2>
+                        <p class="panel-copy">The latest authentication and security events associated with this operator account.</p>
+                    </div>
+                </div>
+
+                @if ($securityLogs->isEmpty())
+                    <p class="empty-state">No security events have been recorded for this account.</p>
+                @else
+                    <div class="telemetry-wrap">
+                        <table class="telemetry-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Timestamp</th>
+                                    <th scope="col">Event</th>
+                                    <th scope="col">Severity</th>
+                                    <th scope="col">IP Address</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($securityLogs as $securityLog)
+                                    <tr>
+                                        <td class="telemetry-date">{{ $securityLog->created_at?->format('Y-m-d H:i:s') ?? 'Unknown' }}</td>
+                                        <td>{{ $securityLog->description }}</td>
+                                        <td><span class="severity-badge severity-{{ $securityLog->severity }}">{{ strtoupper($securityLog->severity) }}</span></td>
+                                        <td class="telemetry-ip">{{ $securityLog->ip_address ?? '—' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </section>
         </div>
     </main>
 </body>

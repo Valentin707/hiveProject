@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Application;
 use App\Models\User;
+use App\Services\SecurityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -47,6 +48,12 @@ class UserController extends Controller
             'role' => $validated['role'],
         ]);
         $user->applications()->sync($validated['application_ids'] ?? []);
+        SecurityLogger::log('admin.user_created', "Created {$user->role} account {$user->name}.", 'warning', $request->user(), [
+            'target_user_id' => $user->getKey(),
+            'email' => $user->email,
+            'role' => $user->role,
+            'application_ids' => $validated['application_ids'] ?? [],
+        ]);
 
         return to_route('users.index')->with('status', 'Operator account created.');
     }
@@ -60,7 +67,12 @@ class UserController extends Controller
             'application_ids.*' => ['string', 'exists:applications,id'],
         ]);
 
-        $user->applications()->sync($validated['application_ids'] ?? []);
+        $applicationIds = $validated['application_ids'] ?? [];
+        $user->applications()->sync($applicationIds);
+        SecurityLogger::log('admin.clearance_updated', "Updated application clearance for {$user->name}.", 'warning', $request->user(), [
+            'target_user_id' => $user->getKey(),
+            'application_ids' => $applicationIds,
+        ]);
 
         return to_route('users.index')->with('status', 'Operator node clearance updated.');
     }
@@ -69,9 +81,15 @@ class UserController extends Controller
     {
         abort_if($user->is($request->user()), 403);
 
+        $previousRole = $user->role;
         $user->forceFill([
-            'role' => $user->role === User::ROLE_ADMIN ? User::ROLE_OPERATOR : User::ROLE_ADMIN,
+            'role' => $previousRole === User::ROLE_ADMIN ? User::ROLE_OPERATOR : User::ROLE_ADMIN,
         ])->save();
+        SecurityLogger::log('admin.role_updated', "Changed {$user->name}'s access role.", 'warning', $request->user(), [
+            'target_user_id' => $user->getKey(),
+            'previous_role' => $previousRole,
+            'role' => $user->role,
+        ]);
 
         return to_route('users.index')->with('status', 'User access role updated.');
     }
@@ -79,6 +97,12 @@ class UserController extends Controller
     public function destroy(Request $request, User $user): RedirectResponse
     {
         abort_if($user->is($request->user()), 403);
+        $deletedUser = [
+            'id' => $user->getKey(),
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+        ];
 
         $user->tokens()->with('refreshToken')->get()->each(function ($token): void {
             $token->refreshToken?->revoke();
@@ -86,6 +110,11 @@ class UserController extends Controller
         });
 
         $user->delete();
+        SecurityLogger::log('admin.user_deleted', "Deleted account {$deletedUser['name']}.", 'warning', $request->user(), [
+            'target_user_id' => $deletedUser['id'],
+            'email' => $deletedUser['email'],
+            'role' => $deletedUser['role'],
+        ]);
 
         return to_route('users.index')->with('status', 'User account and connected OAuth sessions removed.');
     }

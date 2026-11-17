@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ApplicationController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClusterHealthController;
 use App\Http\Controllers\DashboardController;
@@ -33,6 +34,9 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::post('/settings/2fa/disable', [TwoFactorSettingsController::class, 'disable'])->middleware('throttle:5,1')->name('settings.2fa.disable');
 
     Route::middleware('can:admin')->group(function (): void {
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::delete('/audit-logs/prune', [AuditLogController::class, 'prune'])->name('audit-logs.prune');
+
         Route::get('/applications', [ApplicationController::class, 'index'])->name('applications.index');
         Route::post('/applications', [ApplicationController::class, 'store'])->name('applications.store');
         Route::put('/applications/{application}', [ApplicationController::class, 'update'])->name('applications.update');

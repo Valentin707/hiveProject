@@ -28,6 +28,11 @@ class SettingsController extends Controller
             })
             ->latest('created_at')
             ->get();
+        $securityLogs = $user->securityLogs()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
 
         $setupMethod = $request->session()->get('two_factor.setup.method');
         $setupStartedAt = (int) $request->session()->get('two_factor.setup.started_at', 0);
@@ -66,6 +71,7 @@ class SettingsController extends Controller
         return view('settings', [
             'user' => $user,
             'tokens' => $tokens,
+            'securityLogs' => $securityLogs,
             'twoFactorEnabled' => $user->hasEnabledTwoFactor(),
             'twoFactorMethod' => $user->two_factor_method,
             'twoFactorSetupMethod' => $setupMethod,

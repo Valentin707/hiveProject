@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Application;
 use App\Models\User;
+use App\Services\SecurityLogger;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,6 +30,18 @@ class EnsureUserCanAccessOAuthClient
             ->first();
 
         if ($application instanceof Application && ! $user->canAccessApplication($application)) {
+            SecurityLogger::log(
+                'oauth.denied',
+                "Blocked unauthorized access to {$application->name}.",
+                'critical',
+                $user,
+                [
+                    'application_id' => $application->getKey(),
+                    'application_name' => $application->name,
+                    'client_id' => $clientId,
+                ],
+            );
+
             return response()->view('errors.403', [], 403);
         }
 

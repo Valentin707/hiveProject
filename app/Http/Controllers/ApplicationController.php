@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Application;
 use App\Models\Passport\Client;
+use App\Services\SecurityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -98,6 +99,11 @@ class ApplicationController extends Controller
         });
 
         $request->session()->flash('generated_oauth_credentials', $credentials);
+        SecurityLogger::log('admin.oauth_secret_rotated', "Rotated the OAuth client secret for {$application->name}.", 'warning', $request->user(), [
+            'application_id' => $application->getKey(),
+            'application_name' => $application->name,
+            'client_id' => $credentials['client_id'],
+        ]);
 
         return to_route('applications.index')->with(
             'status',

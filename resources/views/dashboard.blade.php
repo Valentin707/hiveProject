@@ -20,6 +20,7 @@
         @can('admin')
             <a class="registry-link" href="{{ route('applications.index') }}">Nodes // Registry</a>
             <a class="management-link" href="{{ route('users.index') }}">User // Management</a>
+            <a class="audit-link" href="{{ route('audit-logs.index') }}">Security // Logs</a>
         @endcan
         <form class="logout-form" method="POST" action="{{ route('logout') }}">
             @csrf

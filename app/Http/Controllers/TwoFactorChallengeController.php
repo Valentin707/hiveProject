@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\SecurityLogger;
 use App\Services\TwoFactorEmailCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -53,20 +55,48 @@ class TwoFactorChallengeController extends Controller
             ]);
         }
 
-        $validated = $request->validate([
-            'code' => ['nullable', 'required_without:recovery_code', 'digits:6'],
-            'recovery_code' => ['nullable', 'required_without:code', 'string', 'max:64'],
-        ]);
+        try {
+            $validated = $request->validate([
+                'code' => ['nullable', 'required_without:recovery_code', 'digits:6'],
+                'recovery_code' => ['nullable', 'required_without:code', 'string', 'max:64'],
+            ]);
+        } catch (ValidationException $exception) {
+            SecurityLogger::log(
+                '2fa.failed',
+                'A second-factor verification submission was invalid.',
+                'warning',
+                $user,
+                ['method' => $this->challengeMethodLabel($user, $request->filled('recovery_code'))],
+            );
 
-        $verified = $request->filled('recovery_code')
-            ? $this->consumeRecoveryCode($user, $validated['recovery_code'])
+            throw $exception;
+        }
+
+        $isRecoveryCode = $request->filled('recovery_code');
+        $method = $isRecoveryCode
+            ? 'Recovery Code'
             : $this->verifyCode($user, $validated['code']);
+        $verified = $isRecoveryCode
+            ? $this->consumeRecoveryCode($user, $validated['recovery_code'])
+            : $method !== null;
 
         if (! $verified) {
+            SecurityLogger::log(
+                '2fa.failed',
+                'A second-factor verification attempt failed.',
+                'warning',
+                $user,
+                ['method' => $method ?? $this->challengeMethodLabel($user, false)],
+            );
+
             return back()->withErrors([
                 'two_factor' => 'The verification code is invalid or has expired.',
             ]);
         }
+
+        SecurityLogger::log('2fa.verified', 'The second-factor challenge was verified.', 'info', $user, [
+            'method' => $method,
+        ]);
 
         $remember = (bool) $request->session()->get('two_factor.remember', false);
         $intendedUrl = $request->session()->get('url.intended');
@@ -74,6 +104,9 @@ class TwoFactorChallengeController extends Controller
 
         Auth::login($user, $remember);
         $request->session()->regenerate();
+        SecurityLogger::log('auth.login', 'Operator authenticated after second-factor verification.', 'info', $user, [
+            'method' => $method,
+        ]);
 
         if (is_string($intendedUrl)) {
             $request->session()->put('url.intended', $intendedUrl);
@@ -141,19 +174,28 @@ class TwoFactorChallengeController extends Controller
         return $user;
     }
 
-    private function verifyCode(User $user, string $code): bool
+    private function verifyCode(User $user, string $code): ?string
     {
         if ($user->two_factor_method === 'email') {
-            return $this->emailCodes->consume($user, 'login', $code);
+            return $this->emailCodes->consume($user, 'login', $code) ? 'Email OTP' : null;
         }
 
         $secret = $user->two_factor_secret;
 
         if (is_string($secret) && $secret !== '' && $this->google2fa->verifyKey($secret, $code, 1)) {
-            return true;
+            return 'TOTP';
         }
 
-        return $this->emailCodes->consume($user, 'login', $code);
+        return $this->emailCodes->consume($user, 'login', $code) ? 'Email OTP' : null;
+    }
+
+    private function challengeMethodLabel(User $user, bool $isRecoveryCode): string
+    {
+        if ($isRecoveryCode) {
+            return 'Recovery Code';
+        }
+
+        return $user->two_factor_method === 'email' ? 'Email OTP' : 'TOTP or Email OTP';
     }
 
     private function consumeRecoveryCode(User $user, string $submittedCode): bool

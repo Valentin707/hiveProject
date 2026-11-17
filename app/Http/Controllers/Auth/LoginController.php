@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\SecurityLogger;
 use App\Services\TwoFactorEmailCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,16 @@ class LoginController extends Controller
         ];
 
         if (! Auth::validate($credentials)) {
+            $attemptedUser = User::query()->where('email', $credentials['email'])->first();
+
+            SecurityLogger::log(
+                'auth.failed',
+                'A sign-in attempt failed credential verification.',
+                'warning',
+                $attemptedUser instanceof User ? $attemptedUser : null,
+                ['attempted_email' => $credentials['email']],
+            );
+
             return back()
                 ->withErrors(['email' => 'The supplied credentials could not be verified.'])
                 ->onlyInput('email');
@@ -40,6 +51,14 @@ class LoginController extends Controller
         $user = User::query()->where('email', $credentials['email'])->first();
 
         if (! $user instanceof User) {
+            SecurityLogger::log(
+                'auth.failed',
+                'A sign-in attempt could not resolve an account.',
+                'warning',
+                null,
+                ['attempted_email' => $credentials['email']],
+            );
+
             return back()
                 ->withErrors(['email' => 'The supplied credentials could not be verified.'])
                 ->onlyInput('email');
@@ -92,12 +111,21 @@ class LoginController extends Controller
 
         Auth::login($user, $remember);
         $request->session()->regenerate();
+        SecurityLogger::log('auth.login', 'Operator authenticated successfully.', 'info', $user, [
+            'method' => 'password',
+        ]);
 
         return redirect()->intended('/');
     }
 
     public function logout(Request $request): RedirectResponse
     {
+        $user = $request->user();
+
+        if ($user instanceof User) {
+            SecurityLogger::log('auth.logout', 'Operator signed out.', 'info', $user);
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();

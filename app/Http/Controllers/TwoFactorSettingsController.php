@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\SecurityLogger;
 use App\Services\TwoFactorEmailCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use PragmaRX\Google2FA\Google2FA;
 use Throwable;
 
@@ -73,11 +75,31 @@ class TwoFactorSettingsController extends Controller
             return back()->withErrors(['two_factor' => 'The 2FA setup session expired. Start setup again.']);
         }
 
-        $validated = $request->validate([
-            'code' => ['required', 'digits:6'],
-        ]);
+        try {
+            $validated = $request->validate([
+                'code' => ['required', 'digits:6'],
+            ]);
+        } catch (ValidationException $exception) {
+            SecurityLogger::log(
+                '2fa.failed',
+                'A two-factor enrollment confirmation submission was invalid.',
+                'warning',
+                $user,
+                ['method' => $method === 'totp' ? 'TOTP' : 'Email OTP', 'stage' => 'setup'],
+            );
+
+            throw $exception;
+        }
 
         if (! $this->confirmCode($request, $user, $method, $validated['code'])) {
+            SecurityLogger::log(
+                '2fa.failed',
+                'A two-factor enrollment confirmation failed.',
+                'warning',
+                $user,
+                ['method' => $method === 'totp' ? 'TOTP' : 'Email OTP', 'stage' => 'setup'],
+            );
+
             return back()->withErrors(['two_factor' => 'The confirmation code is invalid or expired.']);
         }
 
@@ -94,6 +116,9 @@ class TwoFactorSettingsController extends Controller
 
         $this->clearSetup($request, $user);
         $request->session()->flash('two_factor_new_recovery_codes', $recoveryCodes);
+        SecurityLogger::log('2fa.enabled', 'Two-factor authentication was enabled.', 'warning', $user, [
+            'method' => $method === 'totp' ? 'TOTP' : 'Email OTP',
+        ]);
 
         return back()->with('status', 'Two-factor authentication is active. Save your recovery codes now.');
     }
@@ -113,6 +138,7 @@ class TwoFactorSettingsController extends Controller
         $recoveryCodes = $this->generateRecoveryCodes();
         $user->forceFill(['two_factor_recovery_codes' => $recoveryCodes])->save();
         $request->session()->flash('two_factor_new_recovery_codes', $recoveryCodes);
+        SecurityLogger::log('2fa.recovery_codes_regenerated', 'Emergency recovery codes were regenerated.', 'warning', $user);
 
         return back()->with('status', 'Recovery codes regenerated. The previous codes are no longer valid.');
     }
@@ -138,6 +164,7 @@ class TwoFactorSettingsController extends Controller
 
         $this->emailCodes->forget($user, 'login');
         $this->clearSetup($request, $user);
+        SecurityLogger::log('2fa.disabled', 'Two-factor authentication was disabled.', 'warning', $user);
 
         return back()->with('status', 'Two-factor authentication has been disabled.');
     }

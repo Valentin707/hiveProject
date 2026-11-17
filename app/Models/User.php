@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\Contracts\OAuthenticatable;
@@ -58,6 +59,16 @@ class User extends Authenticatable implements OAuthenticatable
     public function applications(): BelongsToMany
     {
         return $this->belongsToMany(Application::class);
+    }
+
+    /**
+     * Get the security events associated with this user.
+     *
+     * @return HasMany<SecurityLog, $this>
+     */
+    public function securityLogs(): HasMany
+    {
+        return $this->hasMany(SecurityLog::class);
     }
 
     public function canAccessApplication(Application $application): bool

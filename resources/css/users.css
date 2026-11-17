@@ -94,7 +94,15 @@ h2 { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: 0.1em; text-t
 }
 
 .field input:focus, .field select:focus { border-color: rgba(207, 135, 148, 0.75); box-shadow: 0 0 0 1px rgba(207, 135, 148, 0.16); }
-.field select { appearance: none; }
+.field select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239daab3' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 12px 8px;
+}
 .field-error { display: block; margin-top: 6px; color: #e895a0; font-size: 9px; line-height: 1.4; }
 .clearance-field { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; }
 .clearance-field legend { margin: 0 0 10px; padding: 0; color: #9ea5ad; font-size: 9px; letter-spacing: 0.13em; text-transform: uppercase; }

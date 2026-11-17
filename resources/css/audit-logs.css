@@ -39,7 +39,7 @@ h1 { margin: 0; font-size: clamp(24px, 4vw, 35px); font-weight: 400; letter-spac
 .filter-field { flex: 1 1 150px; min-width: 140px; }
 .filter-user { flex: 2 1 280px; }
 .filter-field label { display: block; margin: 0 0 7px; color: #9ea5ad; font-size: 8px; letter-spacing: 0.13em; text-transform: uppercase; }
-.filter-field select { width: 100%; min-height: 39px; padding: 0 10px; border: 1px solid rgba(176, 195, 208, 0.2); border-radius: 0; outline: 0; color: #e8ecef; background: rgba(7, 9, 11, 0.72); font: inherit; font-size: 10px; }
+.filter-field select { width: 100%; min-height: 39px; padding: 0 38px 0 10px; appearance: none; -webkit-appearance: none; border: 1px solid rgba(176, 195, 208, 0.2); border-radius: 0; outline: 0; color: #e8ecef; background-color: rgba(7, 9, 11, 0.72); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239daab3' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 12px 8px; font: inherit; font-size: 10px; }
 .filter-field select:focus { border-color: rgba(207, 135, 148, 0.75); box-shadow: 0 0 0 1px rgba(207, 135, 148, 0.16); }
 .filter-actions { display: flex; align-items: center; gap: 13px; }
 .action, .danger-action { min-height: 39px; padding: 0 13px; border: 1px solid rgba(195, 122, 135, 0.54); color: #f0dadd; background: rgba(103, 50, 62, 0.24); font: 500 8px/1 "SFMono-Regular", Consolas, "Liberation Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }

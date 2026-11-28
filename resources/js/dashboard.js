@@ -402,7 +402,7 @@ window.setInterval(() => void refreshClusterHealth(), 30_000);
                 const statusLabel = project.status === 'online'
                     ? `ONLINE // ${project.latency ?? '--'}ms`
                     : project.status === 'offline' ? 'OFFLINE' : 'SYNCING...';
-                this.ctx.font = `500 ${Math.max(8, fontSize * 0.58)}px "SFMono-Regular", Consolas, "Liberation Mono", monospace`;
+                this.ctx.font = `500 ${Math.max(12, fontSize * 0.7)}px "SFMono-Regular", Consolas, "Liberation Mono", monospace`;
                 const statusWidth = this.ctx.measureText(statusLabel).width;
                 const labelWidth = Math.max(nameWidth, statusWidth);
                 this.ctx.restore();
@@ -426,8 +426,8 @@ window.setInterval(() => void refreshClusterHealth(), 30_000);
                     hitBox: {
                         left: placeLabelRight ? x - 7 : labelX - labelWidth - 4,
                         right: placeLabelRight ? labelX + labelWidth + 4 : x + 7,
-                        top: y - fontSize * 0.8,
-                        bottom: y + fontSize * 1.45
+                        top: y - fontSize * 0.85,
+                        bottom: y + fontSize * 2.3
                     }
                 };
             });
@@ -524,21 +524,21 @@ window.setInterval(() => void refreshClusterHealth(), 30_000);
                 ctx.shadowBlur = hovered ? 12 : 5;
                 ctx.fillText(node.name, node.labelX, node.y);
 
-                ctx.font = `500 ${Math.max(8, node.fontSize * 0.58)}px "SFMono-Regular", Consolas, "Liberation Mono", monospace`;
+                ctx.font = `500 ${Math.max(12, node.fontSize * 0.7)}px "SFMono-Regular", Consolas, "Liberation Mono", monospace`;
                 ctx.fillStyle = labelColor;
                 ctx.shadowColor = glowColor;
                 ctx.shadowBlur = isOnline ? 5 : 3;
-                ctx.fillText(node.statusLabel, node.labelX, node.y + node.fontSize * 0.95, node.labelWidth + 8);
+                ctx.fillText(node.statusLabel, node.labelX, node.y + node.fontSize * 1.05, node.labelWidth + 8);
 
                 if (hovered && node.description) {
                     const subtitle = node.description.length > 42
                         ? `${node.description.slice(0, 39)}…`
                         : node.description;
 
-                    ctx.font = `400 ${Math.max(9, node.fontSize * 0.66)}px "SFMono-Regular", Consolas, "Liberation Mono", monospace`;
+                    ctx.font = `400 ${Math.max(12, node.fontSize * 0.78)}px "SFMono-Regular", Consolas, "Liberation Mono", monospace`;
                     ctx.fillStyle = 'rgba(194, 211, 221, 0.78)';
                     ctx.shadowBlur = 0;
-                    ctx.fillText(subtitle, node.labelX, node.y + node.fontSize * 1.72, 220);
+                    ctx.fillText(subtitle, node.labelX, node.y + node.fontSize * 1.95, 220);
                 }
 
                 ctx.restore();

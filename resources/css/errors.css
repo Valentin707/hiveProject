@@ -31,7 +31,7 @@ body {
     gap: 11px;
     margin: 0 0 19px;
     color: #d5dbe0;
-    font-size: 10px;
+    font-size: 12px;
     letter-spacing: 0.15em;
     text-decoration: none;
     text-transform: uppercase;
@@ -67,14 +67,14 @@ body {
 }
 
 .panel-header { border-bottom: 1px solid rgba(173, 193, 207, 0.12); }
-.eyebrow { margin: 0; color: #bc7783; font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; }
+.eyebrow { margin: 0; color: #bc7783; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; }
 
 .status-tag {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     color: #939ba3;
-    font-size: 8px;
+    font-size: 12px;
     letter-spacing: 0.12em;
     text-align: right;
 }
@@ -130,11 +130,11 @@ body {
 }
 
 .visual-mark { color: rgba(209, 219, 225, 0.82); font-size: clamp(45px, 8vw, 75px); font-weight: 400; text-shadow: 0 0 25px rgba(170, 203, 221, 0.3); }
-.visual-code { position: absolute; right: 13%; bottom: 12%; color: #c7808b; font-size: 9px; letter-spacing: 0.14em; }
+.visual-code { position: absolute; right: 13%; bottom: 12%; color: #c7808b; font-size: 12px; letter-spacing: 0.14em; }
 .error-copy { min-width: 0; }
-.error-index { margin: 0 0 13px; color: #9b6971; font-size: 8px; letter-spacing: 0.18em; }
+.error-index { margin: 0 0 13px; color: #9b6971; font-size: 12px; letter-spacing: 0.18em; }
 h1 { margin: 0; color: #e7ebee; font-size: clamp(23px, 4vw, 34px); font-weight: 400; letter-spacing: 0.045em; line-height: 1.25; text-transform: uppercase; }
-.error-message { max-width: 400px; margin: 15px 0 25px; color: #858c94; font-size: 11px; line-height: 1.8; }
+.error-message { max-width: 400px; margin: 15px 0 25px; color: #858c94; font-size: 12px; line-height: 1.8; }
 
 .primary-action {
     min-height: 42px;
@@ -146,7 +146,7 @@ h1 { margin: 0; color: #e7ebee; font-size: clamp(23px, 4vw, 34px); font-weight: 
     border: 1px solid rgba(195, 122, 135, 0.48);
     color: #ead9dc;
     background: rgba(103, 50, 62, 0.2);
-    font-size: 9px;
+    font-size: 12px;
     letter-spacing: 0.11em;
     text-decoration: none;
     text-transform: uppercase;
@@ -160,12 +160,12 @@ h1 { margin: 0; color: #e7ebee; font-size: clamp(23px, 4vw, 34px); font-weight: 
     min-height: 43px;
     border-top: 1px solid rgba(173, 193, 207, 0.12);
     color: #626a72;
-    font-size: 7px;
+    font-size: 12px;
     letter-spacing: 0.16em;
 }
 
 .footer-status { color: #9a7379; text-align: right; }
-.page-footer { margin: 15px 0 0; color: #51565d; font-size: 7px; letter-spacing: 0.17em; text-align: right; }
+.page-footer { margin: 15px 0 0; color: #51565d; font-size: 12px; letter-spacing: 0.17em; text-align: right; }
 .page-footer span { margin: 0 5px; color: #94636c; }
 
 @keyframes orbit-pulse {

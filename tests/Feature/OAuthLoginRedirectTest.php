@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\Passport\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Passport\Passport;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -180,23 +181,82 @@ class OAuthLoginRedirectTest extends TestCase
             ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'");
     }
 
-    private function createClient(bool $revoked = false): Client
+    public function test_public_authorization_code_clients_require_s256_pkce(): void
     {
+        $operator = User::factory()->create();
+        $client = $this->createClient(secret: null);
+        $authorizationUrl = $this->authorizationUrl($client);
+
+        $this->actingAs($operator)->get($authorizationUrl)->assertBadRequest();
+
+        $plainChallengeUrl = $authorizationUrl.'&'.http_build_query([
+            'code_challenge' => str_repeat('a', 43),
+            'code_challenge_method' => 'plain',
+        ]);
+
+        $this->get($plainChallengeUrl)->assertBadRequest();
+
+        $s256Challenge = rtrim(strtr(
+            base64_encode(hash('sha256', 'a sufficiently long code verifier for this test', true)),
+            '+/',
+            '-_',
+        ), '=');
+        $s256ChallengeUrl = $authorizationUrl.'&'.http_build_query([
+            'code_challenge' => $s256Challenge,
+            'code_challenge_method' => 'S256',
+        ]);
+
+        $this->get($s256ChallengeUrl)->assertRedirect();
+    }
+
+    public function test_oauth_authorization_requires_an_exact_registered_redirect_uri(): void
+    {
+        $operator = User::factory()->create();
+        $client = $this->createClient();
+
+        $this->actingAs($operator)
+            ->get($this->authorizationUrl($client, 'https://tasks.hive.test/auth/callback.attacker'))
+            ->assertBadRequest();
+
+        $loopbackClient = $this->createClient(redirectUris: ['http://127.0.0.1:8080/callback']);
+
+        $this->get($this->authorizationUrl($loopbackClient, 'http://127.0.0.1:8081/callback'))
+            ->assertBadRequest();
+    }
+
+    public function test_passport_token_lifetimes_are_short_and_refresh_tokens_are_bounded(): void
+    {
+        $start = new \DateTimeImmutable('@0');
+
+        $this->assertSame(900, $start->add(Passport::tokensExpireIn())->getTimestamp());
+        $this->assertSame(2_592_000, $start->add(Passport::refreshTokensExpireIn())->getTimestamp());
+        $this->assertSame(900, $start->add(Passport::personalAccessTokensExpireIn())->getTimestamp());
+        $this->assertSame(900, $start->add(Passport::clientCredentialsTokensExpireIn())->getTimestamp());
+    }
+
+    /**
+     * @param  array<int, string>  $redirectUris
+     */
+    private function createClient(
+        bool $revoked = false,
+        ?string $secret = 'client-secret',
+        array $redirectUris = ['https://tasks.hive.test/auth/callback'],
+    ): Client {
         return Client::query()->create([
             'name' => 'HiveTasks',
-            'secret' => 'client-secret',
+            'secret' => $secret,
             'provider' => null,
-            'redirect_uris' => ['https://tasks.hive.test/auth/callback'],
+            'redirect_uris' => $redirectUris,
             'grant_types' => ['authorization_code', 'refresh_token'],
             'revoked' => $revoked,
         ]);
     }
 
-    private function authorizationUrl(Client $client): string
+    private function authorizationUrl(Client $client, string $redirectUri = 'https://tasks.hive.test/auth/callback'): string
     {
         return '/oauth/authorize?'.http_build_query([
             'client_id' => $client->id,
-            'redirect_uri' => 'https://tasks.hive.test/auth/callback',
+            'redirect_uri' => $redirectUri,
             'response_type' => 'code',
             'state' => 'security-test-state',
         ]);

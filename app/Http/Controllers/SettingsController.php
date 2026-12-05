@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\RevokeUserSessionsAndTokens;
 use App\Services\TwoFactorEmailCode;
 use App\Services\TwoFactorQrCode;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +17,8 @@ use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
+    public function __construct(private readonly RevokeUserSessionsAndTokens $credentialRevoker) {}
+
     public function index(Request $request, TwoFactorEmailCode $emailCodes, TwoFactorQrCode $qrCode): View
     {
         $user = $request->user();
@@ -125,13 +128,18 @@ class SettingsController extends Controller
             ],
         ]);
 
-        $request->user()->forceFill([
+        $user = $request->user();
+        $user->forceFill([
             'password' => Hash::make($validated['password']),
         ])->save();
 
         Auth::logoutOtherDevices($validated['password']);
+        $this->credentialRevoker->revoke($user);
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-        return back()->with('status', 'Credentials updated. Other authenticated sessions have been disconnected.');
+        return to_route('login')->with('status', 'Password updated. Sign in again to continue.');
     }
 
     public function revokeToken(Request $request, string $tokenId): RedirectResponse

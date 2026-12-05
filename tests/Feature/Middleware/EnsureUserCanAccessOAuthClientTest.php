@@ -82,4 +82,38 @@ class EnsureUserCanAccessOAuthClientTest extends TestCase
         ]);
         $this->assertDatabaseCount('oauth_auth_codes', 0);
     }
+
+    public function test_inactive_application_is_blocked_even_for_an_admin(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $client = Client::query()->create([
+            'name' => 'HiveTasks OAuth',
+            'secret' => 'client-secret',
+            'provider' => null,
+            'redirect_uris' => ['https://tasks.hive.test/auth/callback'],
+            'grant_types' => ['authorization_code', 'refresh_token'],
+            'revoked' => false,
+        ]);
+        $application = Application::factory()->create([
+            'oauth_client_id' => $client->id,
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/oauth/authorize?'.http_build_query([
+                'client_id' => $client->id,
+                'redirect_uri' => 'https://tasks.hive.test/auth/callback',
+                'response_type' => 'code',
+                'state' => 'inactive-application',
+            ]))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('security_logs', [
+            'user_id' => $admin->id,
+            'event_type' => 'oauth.denied',
+            'severity' => 'critical',
+            'metadata->application_id' => $application->id,
+        ]);
+        $this->assertDatabaseCount('oauth_auth_codes', 0);
+    }
 }

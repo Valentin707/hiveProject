@@ -29,7 +29,10 @@ class EnsureUserCanAccessOAuthClient
             ->where('oauth_client_id', $clientId)
             ->first();
 
-        if ($application instanceof Application && ! $user->canAccessApplication($application)) {
+        if (
+            $application instanceof Application
+            && (! $application->is_active || ! $user->canAccessApplication($application))
+        ) {
             SecurityLogger::log(
                 'oauth.denied',
                 "Blocked unauthorized access to {$application->name}.",

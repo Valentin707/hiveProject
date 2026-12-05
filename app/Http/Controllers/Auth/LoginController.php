@@ -4,20 +4,20 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\RevokeUserSessionsAndTokens;
 use App\Services\SecurityLogger;
 use App\Services\TwoFactorEmailCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
-use Laravel\Passport\RefreshToken;
-use Laravel\Passport\Token;
 use Throwable;
 
 class LoginController extends Controller
 {
+    public function __construct(private readonly RevokeUserSessionsAndTokens $credentialRevoker) {}
+
     public function show(): View
     {
         return view('auth.login');
@@ -127,30 +127,7 @@ class LoginController extends Controller
         $revokedTokenCount = 0;
 
         if ($user instanceof User) {
-            $revokedTokenCount = DB::transaction(function () use ($user): int {
-                $userTokenIds = Token::query()
-                    ->where('user_id', $user->getKey())
-                    ->select('id');
-
-                RefreshToken::query()
-                    ->whereIn('access_token_id', $userTokenIds)
-                    ->where('revoked', false)
-                    ->update(['revoked' => true]);
-
-                $revokedAccessTokens = Token::query()
-                    ->where('user_id', $user->getKey())
-                    ->where('revoked', false)
-                    ->update(['revoked' => true]);
-
-                if (config('session.driver') === 'database') {
-                    DB::connection(config('session.connection'))
-                        ->table(config('session.table'))
-                        ->where('user_id', $user->getKey())
-                        ->delete();
-                }
-
-                return $revokedAccessTokens;
-            });
+            $revokedTokenCount = $this->credentialRevoker->revoke($user);
 
             SecurityLogger::log(
                 'auth.global_logout',

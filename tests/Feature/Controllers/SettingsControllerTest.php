@@ -5,6 +5,7 @@ namespace Tests\Feature\Controllers;
 use App\Models\Passport\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Passport\RefreshToken;
 use Laravel\Passport\Token;
@@ -68,7 +69,24 @@ class SettingsControllerTest extends TestCase
 
     public function test_password_update_requires_current_password_and_confirmation(): void
     {
+        config()->set('session.driver', 'database');
+
         $user = User::factory()->create(['password' => 'current-password']);
+        $token = $this->createToken($user, $this->createClient());
+        RefreshToken::query()->create([
+            'id' => Str::uuid(),
+            'access_token_id' => $token->id,
+            'revoked' => false,
+        ]);
+        $otherSessionId = Str::random(40);
+        DB::table(config('session.table'))->insert([
+            'id' => $otherSessionId,
+            'user_id' => $user->id,
+            'ip_address' => '192.0.2.21',
+            'user_agent' => 'Other browser session',
+            'payload' => '{}',
+            'last_activity' => now()->timestamp,
+        ]);
 
         $this->actingAs($user)
             ->put(route('settings.password.update'), [
@@ -77,13 +95,20 @@ class SettingsControllerTest extends TestCase
                 'password_confirmation' => 'new-long-password',
             ])->assertSessionHasErrors('current_password');
 
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => false]);
+        $this->assertDatabaseHas('sessions', ['id' => $otherSessionId]);
+
         $this->put(route('settings.password.update'), [
             'current_password' => 'current-password',
             'password' => 'new-long-password',
             'password_confirmation' => 'new-long-password',
-        ])->assertRedirect();
+        ])->assertRedirect(route('login'));
 
         $this->assertTrue(password_verify('new-long-password', $user->fresh()->password));
+        $this->assertGuest();
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseHas('oauth_refresh_tokens', ['access_token_id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseMissing('sessions', ['id' => $otherSessionId]);
     }
 
     public function test_user_can_revoke_owned_oauth_token_and_its_refresh_token(): void

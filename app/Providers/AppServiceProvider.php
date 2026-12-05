@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureUserCanAccessOAuthClient;
+use App\Http\Middleware\ValidateOAuthAuthorizationRequest;
 use App\Models\Passport\Client;
 use App\Models\User;
 use App\Services\SecurityLogger;
+use Carbon\CarbonInterval;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Passport::useClientModel(Client::class);
         Passport::authorizationView('auth.oauth.authorize');
+        Passport::tokensExpireIn(CarbonInterval::minutes(15));
+        Passport::refreshTokensExpireIn(CarbonInterval::days(30));
+        Passport::personalAccessTokensExpireIn(CarbonInterval::minutes(15));
+        Passport::clientCredentialsTokensExpireIn(CarbonInterval::minutes(15));
 
         Gate::define('admin', fn (User $user): bool => $user->role === User::ROLE_ADMIN);
 
@@ -70,7 +76,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->booted(function (): void {
             Route::getRoutes()
                 ->getByName('passport.authorizations.authorize')
-                ?->middleware(EnsureUserCanAccessOAuthClient::class);
+                ?->middleware([
+                    ValidateOAuthAuthorizationRequest::class,
+                    EnsureUserCanAccessOAuthClient::class,
+                ]);
         });
     }
 

@@ -77,14 +77,27 @@ class UserControllerTest extends TestCase
 
     public function test_admin_can_toggle_another_users_role_but_cannot_change_own_role(): void
     {
+        config()->set('session.driver', 'database');
+
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
-        $operator = User::factory()->create();
+        $operator = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $client = $this->createClient();
+        $token = $this->createToken($operator, $client);
+        $sessionId = $this->createSession($operator);
+        RefreshToken::query()->create([
+            'id' => Str::uuid(),
+            'access_token_id' => $token->id,
+            'revoked' => false,
+        ]);
 
         $this->actingAs($admin)
             ->patch(route('users.role.update', $operator))
             ->assertRedirect(route('users.index'));
 
-        $this->assertSame(User::ROLE_ADMIN, $operator->fresh()->role);
+        $this->assertSame(User::ROLE_OPERATOR, $operator->fresh()->role);
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseHas('oauth_refresh_tokens', ['access_token_id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
 
         $this->patch(route('users.role.update', $admin))->assertForbidden();
         $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
@@ -106,8 +119,35 @@ class UserControllerTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_revoking_application_clearance_revokes_user_tokens_and_database_sessions(): void
+    {
+        config()->set('session.driver', 'database');
+
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $operator = User::factory()->create();
+        $application = Application::factory()->create();
+        $operator->applications()->attach($application);
+        $token = $this->createToken($operator, $this->createClient());
+        RefreshToken::query()->create([
+            'id' => Str::uuid(),
+            'access_token_id' => $token->id,
+            'revoked' => false,
+        ]);
+        $sessionId = $this->createSession($operator);
+
+        $this->actingAs($admin)
+            ->put(route('users.applications.update', $operator), ['application_ids' => []])
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseHas('oauth_refresh_tokens', ['access_token_id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
+    }
+
     public function test_deleting_another_user_revokes_oauth_tokens_and_preserves_audit_event(): void
     {
+        config()->set('session.driver', 'database');
+
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $operator = User::factory()->create();
         $client = Client::query()->create([
@@ -131,6 +171,7 @@ class UserControllerTest extends TestCase
             'access_token_id' => $token->id,
             'revoked' => false,
         ]);
+        $sessionId = $this->createSession($operator);
 
         $this->actingAs($admin)
             ->delete(route('users.destroy', $operator))
@@ -139,6 +180,7 @@ class UserControllerTest extends TestCase
         $this->assertDatabaseMissing('users', ['id' => $operator->id]);
         $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => true]);
         $this->assertDatabaseHas('oauth_refresh_tokens', ['access_token_id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
         $this->assertDatabaseHas('security_logs', [
             'user_id' => $admin->id,
             'event_type' => 'admin.user_deleted',
@@ -173,5 +215,44 @@ class UserControllerTest extends TestCase
         Auth::forgetGuards();
 
         $this->get(route('users.index'))->assertForbidden();
+    }
+
+    private function createClient(): Client
+    {
+        return Client::query()->create([
+            'name' => 'HiveTasks',
+            'secret' => 'test-secret',
+            'provider' => null,
+            'redirect_uris' => ['https://tasks.hive.test/auth/callback'],
+            'grant_types' => ['authorization_code', 'refresh_token'],
+            'revoked' => false,
+        ]);
+    }
+
+    private function createToken(User $user, Client $client): Token
+    {
+        return Token::query()->create([
+            'id' => Str::uuid(),
+            'user_id' => $user->id,
+            'client_id' => $client->id,
+            'name' => 'Test token',
+            'scopes' => [],
+            'revoked' => false,
+        ]);
+    }
+
+    private function createSession(User $user): string
+    {
+        $sessionId = Str::random(40);
+        DB::table(config('session.table'))->insert([
+            'id' => $sessionId,
+            'user_id' => $user->id,
+            'ip_address' => '192.0.2.20',
+            'user_agent' => 'Security test session',
+            'payload' => '{}',
+            'last_activity' => now()->timestamp,
+        ]);
+
+        return $sessionId;
     }
 }

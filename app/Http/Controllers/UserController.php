@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Application;
 use App\Models\User;
+use App\Services\RevokeUserSessionsAndTokens;
 use App\Services\SecurityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,8 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    public function __construct(private readonly RevokeUserSessionsAndTokens $credentialRevoker) {}
+
     public function index(): View
     {
         $users = User::query()
@@ -67,8 +70,16 @@ class UserController extends Controller
             'application_ids.*' => ['string', 'exists:applications,id'],
         ]);
 
-        $applicationIds = $validated['application_ids'] ?? [];
+        $existingApplicationIds = $user->applications()->pluck('applications.id')->all();
+        $applicationIds = array_values(array_unique($validated['application_ids'] ?? []));
+        $clearanceWasRevoked = array_diff($existingApplicationIds, $applicationIds) !== [];
+
         $user->applications()->sync($applicationIds);
+
+        if ($clearanceWasRevoked) {
+            $this->credentialRevoker->revoke($user);
+        }
+
         SecurityLogger::log('admin.clearance_updated', "Updated application clearance for {$user->name}.", 'warning', $request->user(), [
             'target_user_id' => $user->getKey(),
             'application_ids' => $applicationIds,
@@ -85,6 +96,7 @@ class UserController extends Controller
         $user->forceFill([
             'role' => $previousRole === User::ROLE_ADMIN ? User::ROLE_OPERATOR : User::ROLE_ADMIN,
         ])->save();
+        $this->credentialRevoker->revoke($user);
         SecurityLogger::log('admin.role_updated', "Changed {$user->name}'s access role.", 'warning', $request->user(), [
             'target_user_id' => $user->getKey(),
             'previous_role' => $previousRole,
@@ -104,11 +116,7 @@ class UserController extends Controller
             'role' => $user->role,
         ];
 
-        $user->tokens()->with('refreshToken')->get()->each(function ($token): void {
-            $token->refreshToken?->revoke();
-            $token->revoke();
-        });
-
+        $this->credentialRevoker->revoke($user);
         $user->delete();
         SecurityLogger::log('admin.user_deleted', "Deleted account {$deletedUser['name']}.", 'warning', $request->user(), [
             'target_user_id' => $deletedUser['id'],

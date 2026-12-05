@@ -178,7 +178,10 @@ class OAuthLoginRedirectTest extends TestCase
             ->assertOk()
             ->assertViewIs('auth.oauth.authorize')
             ->assertHeader('X-Frame-Options', 'DENY')
-            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'");
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'")
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     }
 
     public function test_public_authorization_code_clients_require_s256_pkce(): void

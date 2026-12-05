@@ -14,9 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [
-            SecurityHeaders::class,
-        ]);
+        $middleware->append(SecurityHeaders::class);
 
         $middleware->redirectGuestsTo(function (Request $request): string {
             if ($request->routeIs('passport.authorizations.authorize')) {

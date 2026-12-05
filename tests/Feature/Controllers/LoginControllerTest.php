@@ -189,6 +189,19 @@ class LoginControllerTest extends TestCase
         ]);
     }
 
+    public function test_global_logout_does_not_query_the_sessions_table_for_a_non_database_driver(): void
+    {
+        config()->set('session.driver', 'file');
+        config()->set('session.table', 'missing_sessions_table');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('logout'))
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+    }
+
     public function test_global_logout_invalidates_other_database_backed_user_sessions(): void
     {
         config()->set('session.driver', 'database');

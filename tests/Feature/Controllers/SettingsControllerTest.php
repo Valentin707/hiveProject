@@ -33,19 +33,36 @@ class SettingsControllerTest extends TestCase
         $this->actingAs($user)
             ->patch(route('settings.profile.update'), [
                 'name' => 'Updated Operator',
-                'email' => 'updated.operator@hive.test',
+                'email' => $user->email,
             ])
             ->assertRedirect();
 
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
             'name' => 'Updated Operator',
+            'email' => $user->email,
+        ]);
+
+        $this->patch(route('settings.profile.update'), [
+            'name' => 'Updated Operator',
+            'email' => 'updated.operator@hive.test',
+        ])->assertSessionHasErrors('current_password');
+
+        $this->patch(route('settings.profile.update'), [
+            'name' => 'Updated Operator',
+            'email' => 'updated.operator@hive.test',
+            'current_password' => 'password',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
             'email' => 'updated.operator@hive.test',
         ]);
 
         $this->patch(route('settings.profile.update'), [
             'name' => 'Another Name',
             'email' => $otherUser->email,
+            'current_password' => 'password',
         ])->assertSessionHasErrors('email');
     }
 

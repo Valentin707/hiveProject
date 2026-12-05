@@ -5,6 +5,7 @@ namespace Tests\Feature\Models;
 use App\Models\Application;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class UserTest extends TestCase
@@ -15,14 +16,14 @@ class UserTest extends TestCase
     {
         $user = User::factory()->create([
             'two_factor_secret' => 'totp-secret',
-            'two_factor_recovery_codes' => ['RECOVERY-CODE'],
+            'two_factor_recovery_codes' => [Hash::make('RECOVERY-CODE')],
         ]);
 
         $this->assertIsString($user->getKey());
         $this->assertFalse($user->getIncrementing());
         $this->assertSame('operator', $user->role);
         $this->assertSame('totp-secret', $user->fresh()->two_factor_secret);
-        $this->assertSame(['RECOVERY-CODE'], $user->fresh()->two_factor_recovery_codes);
+        $this->assertTrue(Hash::check('RECOVERY-CODE', $user->fresh()->two_factor_recovery_codes[0]));
 
         $serialized = $user->toArray();
         $this->assertArrayNotHasKey('password', $serialized);

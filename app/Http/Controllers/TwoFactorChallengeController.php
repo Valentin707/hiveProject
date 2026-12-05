@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -215,7 +216,7 @@ class TwoFactorChallengeController extends Controller
             $matchedIndex = null;
 
             foreach ($recoveryCodes as $index => $recoveryCode) {
-                if (is_string($recoveryCode) && hash_equals($recoveryCode, $normalizedCode)) {
+                if (is_string($recoveryCode) && $this->recoveryCodeMatches($recoveryCode, $normalizedCode)) {
                     $matchedIndex = $index;
                 }
             }
@@ -225,10 +226,32 @@ class TwoFactorChallengeController extends Controller
             }
 
             unset($recoveryCodes[$matchedIndex]);
-            $lockedUser->forceFill(['two_factor_recovery_codes' => array_values($recoveryCodes)])->save();
+            $remainingCodes = array_values($recoveryCodes);
+
+            foreach ($remainingCodes as $index => $recoveryCode) {
+                if (is_string($recoveryCode) && ! $this->isHashedRecoveryCode($recoveryCode)) {
+                    $remainingCodes[$index] = Hash::make(strtoupper(trim($recoveryCode)));
+                }
+            }
+
+            $lockedUser->forceFill(['two_factor_recovery_codes' => $remainingCodes])->save();
 
             return true;
         });
+    }
+
+    private function recoveryCodeMatches(string $storedCode, string $submittedCode): bool
+    {
+        if (! $this->isHashedRecoveryCode($storedCode)) {
+            return hash_equals($storedCode, $submittedCode);
+        }
+
+        return Hash::check($submittedCode, $storedCode);
+    }
+
+    private function isHashedRecoveryCode(string $recoveryCode): bool
+    {
+        return (password_get_info($recoveryCode)['algoName'] ?? 'unknown') !== 'unknown';
     }
 
     private function clearPendingChallenge(Request $request, User $user): void

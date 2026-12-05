@@ -3,11 +3,14 @@
 namespace Tests\Feature\Controllers;
 
 use App\Mail\TwoFactorCodeMail;
+use App\Models\SecurityLog;
 use App\Models\User;
 use App\Services\TwoFactorEmailCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use PragmaRX\Google2FA\Google2FA;
 use RuntimeException;
 use Tests\TestCase;
@@ -44,11 +47,15 @@ class TwoFactorChallengeControllerTest extends TestCase
     public function test_totp_code_cannot_be_reused_for_a_second_pending_challenge(): void
     {
         $secret = app(Google2FA::class)->generateSecretKey();
-        $user = $this->enabledUser(['two_factor_secret' => $secret]);
+        $user = $this->enabledUser([
+            'two_factor_secret' => $secret,
+            'two_factor_last_used_step' => null,
+        ]);
         $code = app(Google2FA::class)->getCurrentOtp($secret);
         $this->withSession($this->pendingChallenge($user));
 
         $this->post(route('two-factor.verify'), ['code' => $code])->assertRedirect('/');
+        $this->assertNotNull($user->fresh()->two_factor_last_used_step);
         auth()->logout();
         $this->withSession($this->pendingChallenge($user));
 
@@ -87,10 +94,11 @@ class TwoFactorChallengeControllerTest extends TestCase
 
     public function test_recovery_code_authenticates_once_and_is_removed_from_storage(): void
     {
-        $user = $this->enabledUser(['two_factor_recovery_codes' => ['ABCD123456']]);
+        $recoveryCode = 'ABCD123456';
+        $user = $this->enabledUser(['two_factor_recovery_codes' => [Hash::make($recoveryCode)]]);
         $this->withSession($this->pendingChallenge($user));
 
-        $this->post(route('two-factor.verify'), ['recovery_code' => 'abcd123456'])
+        $this->post(route('two-factor.verify'), ['recovery_code' => strtolower($recoveryCode)])
             ->assertRedirect('/');
 
         $this->assertAuthenticatedAs($user);
@@ -100,6 +108,40 @@ class TwoFactorChallengeControllerTest extends TestCase
         $this->withSession($this->pendingChallenge($user));
         $this->post(route('two-factor.verify'), ['recovery_code' => 'ABCD123456'])
             ->assertSessionHasErrors('two_factor');
+
+        $securityLogs = SecurityLog::query()->where('user_id', $user->getKey())->get()->toJson();
+        $this->assertStringNotContainsString($recoveryCode, $securityLogs);
+    }
+
+    public function test_legacy_plaintext_recovery_code_is_accepted_and_remaining_codes_are_rehashed(): void
+    {
+        $remainingCode = 'EFGH123456';
+        $user = $this->enabledUser([
+            'two_factor_recovery_codes' => ['ABCD123456', $remainingCode],
+        ]);
+        $this->withSession($this->pendingChallenge($user));
+
+        $this->post(route('two-factor.verify'), ['recovery_code' => 'ABCD123456'])
+            ->assertRedirect('/');
+
+        $remainingHashes = $user->fresh()->two_factor_recovery_codes;
+        $this->assertCount(1, $remainingHashes);
+        $this->assertTrue(Hash::check($remainingCode, $remainingHashes[0]));
+    }
+
+    public function test_email_code_request_without_valid_pending_user_returns_generic_error(): void
+    {
+        Mail::fake();
+        $this->withSession([
+            'two_factor.user_id' => (string) Str::uuid(),
+            'two_factor.started_at' => now()->timestamp,
+        ])->post(route('two-factor.challenge.email'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors([
+                'two_factor' => 'The verification session has expired. Sign in again to continue.',
+            ]);
+
+        Mail::assertNothingSent();
     }
 
     public function test_invalid_code_returns_error_and_logs_failed_challenge(): void

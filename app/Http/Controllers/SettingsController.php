@@ -85,7 +85,7 @@ class SettingsController extends Controller
     {
         $user = $request->user();
 
-        $validated = $request->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
@@ -94,9 +94,20 @@ class SettingsController extends Controller
                 'max:255',
                 Rule::unique('users', 'email')->ignore($user),
             ],
-        ]);
+        ];
 
-        $user->fill($validated)->save();
+        $email = $request->input('email');
+
+        if (is_string($email) && trim($email) !== $user->email) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $validated = $request->validate($rules);
+
+        $user->fill([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+        ])->save();
 
         return back()->with('status', 'Operator identity updated.');
     }

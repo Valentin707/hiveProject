@@ -8,6 +8,7 @@ use App\Services\TwoFactorEmailCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use PragmaRX\Google2FA\Google2FA;
 use RuntimeException;
@@ -21,7 +22,10 @@ class TwoFactorSettingsControllerTest extends TestCase
     {
         $user = User::factory()->create();
         $this->actingAs($user)
-            ->post(route('settings.2fa.enable'), ['method' => 'totp'])
+            ->post(route('settings.2fa.enable'), [
+                'method' => 'totp',
+                'current_password' => 'password',
+            ])
             ->assertRedirect();
 
         $encryptedSecret = session('two_factor.setup.secret');
@@ -30,6 +34,14 @@ class TwoFactorSettingsControllerTest extends TestCase
 
         $response = $this->post(route('settings.2fa.confirm'), [
             'code' => app(Google2FA::class)->getCurrentOtp($secret),
+        ]);
+
+        $response->assertSessionHasErrors('current_password');
+        $this->assertFalse($user->fresh()->hasEnabledTwoFactor());
+
+        $response = $this->post(route('settings.2fa.confirm'), [
+            'code' => app(Google2FA::class)->getCurrentOtp($secret),
+            'current_password' => 'password',
         ]);
 
         $response->assertRedirect()
@@ -41,17 +53,40 @@ class TwoFactorSettingsControllerTest extends TestCase
         $this->assertSame($secret, $confirmedUser->two_factor_secret);
         $this->assertCount(8, $confirmedUser->two_factor_recovery_codes);
         $this->assertNotSame($secret, $confirmedUser->getRawOriginal('two_factor_secret'));
+
+        foreach (session('two_factor_new_recovery_codes') as $recoveryCode) {
+            $this->assertTrue(collect($confirmedUser->two_factor_recovery_codes)
+                ->contains(fn (string $recoveryCodeHash): bool => Hash::check($recoveryCode, $recoveryCodeHash)));
+        }
+    }
+
+    public function test_starting_two_factor_enrollment_requires_current_password(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('settings.2fa.enable'), ['method' => 'totp'])
+            ->assertSessionHasErrors('current_password')
+            ->assertSessionMissing('two_factor.setup.secret');
+
+        $this->assertFalse($user->fresh()->hasEnabledTwoFactor());
     }
 
     public function test_totp_enrollment_code_cannot_be_replayed_for_login(): void
     {
         $user = User::factory()->create(['password' => 'valid-password']);
-        $this->actingAs($user)->post(route('settings.2fa.enable'), ['method' => 'totp']);
+        $this->actingAs($user)->post(route('settings.2fa.enable'), [
+            'method' => 'totp',
+            'current_password' => 'valid-password',
+        ]);
 
         $secret = Crypt::decryptString((string) session('two_factor.setup.secret'));
         $code = app(Google2FA::class)->getCurrentOtp($secret);
 
-        $this->post(route('settings.2fa.confirm'), ['code' => $code])
+        $this->post(route('settings.2fa.confirm'), [
+            'code' => $code,
+            'current_password' => 'valid-password',
+        ])
             ->assertRedirect();
 
         $this->assertNotNull($user->fresh()->two_factor_last_used_step);
@@ -72,7 +107,10 @@ class TwoFactorSettingsControllerTest extends TestCase
         Mail::fake();
         $user = User::factory()->create();
         $this->actingAs($user)
-            ->post(route('settings.2fa.enable'), ['method' => 'email'])
+            ->post(route('settings.2fa.enable'), [
+                'method' => 'email',
+                'current_password' => 'password',
+            ])
             ->assertRedirect();
 
         $code = null;
@@ -82,7 +120,10 @@ class TwoFactorSettingsControllerTest extends TestCase
             return $mail->hasTo($user->email);
         });
 
-        $this->post(route('settings.2fa.confirm'), ['code' => $code])
+        $this->post(route('settings.2fa.confirm'), [
+            'code' => $code,
+            'current_password' => 'password',
+        ])
             ->assertRedirect();
 
         $this->assertSame('email', $user->fresh()->two_factor_method);
@@ -104,7 +145,10 @@ class TwoFactorSettingsControllerTest extends TestCase
             ->withArgs(fn (User $candidate, string $purpose): bool => $candidate->is($user) && $purpose === 'setup')
             ->andThrow(new RuntimeException('Mail transport unavailable.'));
 
-        $this->post(route('settings.2fa.enable'), ['method' => 'email'])
+        $this->post(route('settings.2fa.enable'), [
+            'method' => 'email',
+            'current_password' => 'password',
+        ])
             ->assertRedirect()
             ->assertSessionHasErrors('two_factor')
             ->assertSessionMissing('two_factor.setup.method');
@@ -113,9 +157,15 @@ class TwoFactorSettingsControllerTest extends TestCase
     public function test_invalid_confirmation_code_does_not_enable_two_factor(): void
     {
         $user = User::factory()->create();
-        $this->actingAs($user)->post(route('settings.2fa.enable'), ['method' => 'totp']);
+        $this->actingAs($user)->post(route('settings.2fa.enable'), [
+            'method' => 'totp',
+            'current_password' => 'password',
+        ]);
 
-        $this->post(route('settings.2fa.confirm'), ['code' => '000000'])
+        $this->post(route('settings.2fa.confirm'), [
+            'code' => '000000',
+            'current_password' => 'password',
+        ])
             ->assertRedirect()
             ->assertSessionHasErrors('two_factor');
 
@@ -153,10 +203,39 @@ class TwoFactorSettingsControllerTest extends TestCase
         $response = $this->post(route('settings.2fa.recovery-codes'), ['current_password' => 'current-password']);
         $response->assertRedirect();
 
-        $newCodes = $user->fresh()->two_factor_recovery_codes;
+        $storedHashes = $user->fresh()->two_factor_recovery_codes;
+        $newCodes = session('two_factor_new_recovery_codes');
+        $this->assertCount(8, $storedHashes);
         $this->assertCount(8, $newCodes);
         $this->assertNotSame($oldCodes, $newCodes);
+
+        foreach ($newCodes as $recoveryCode) {
+            $this->assertTrue(collect($storedHashes)
+                ->contains(fn (string $recoveryCodeHash): bool => Hash::check($recoveryCode, $recoveryCodeHash)));
+        }
+
         $response->assertSessionHas('two_factor_new_recovery_codes', $newCodes);
+    }
+
+    public function test_existing_recovery_codes_are_hashed_by_the_migration(): void
+    {
+        $legacyRecoveryCodes = ['LEGACYCODE1', 'LEGACYCODE2'];
+        $user = User::factory()->create(['two_factor_recovery_codes' => $legacyRecoveryCodes]);
+        $migrationFiles = glob(database_path('migrations/*_hash_two_factor_recovery_codes.php'));
+
+        $this->assertIsArray($migrationFiles);
+        $this->assertCount(1, $migrationFiles);
+
+        $migration = require $migrationFiles[0];
+        $migration->up();
+
+        $hashedRecoveryCodes = $user->fresh()->two_factor_recovery_codes;
+        $this->assertCount(2, $hashedRecoveryCodes);
+
+        foreach ($legacyRecoveryCodes as $legacyRecoveryCode) {
+            $this->assertTrue(collect($hashedRecoveryCodes)
+                ->contains(fn (string $recoveryCodeHash): bool => Hash::check($legacyRecoveryCode, $recoveryCodeHash)));
+        }
     }
 
     public function test_disabling_two_factor_clears_factor_and_login_email_code(): void

@@ -30,11 +30,19 @@ class LoginControllerTest extends TestCase
     public function test_invalid_credentials_return_error_and_write_security_log(): void
     {
         $user = User::factory()->create();
+        $genericMessage = 'The supplied credentials could not be verified.';
 
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'incorrect-password',
-        ])->assertSessionHasErrors('email');
+        ])->assertSessionHasErrors(['email' => $genericMessage]);
+
+        $this->flushSession();
+
+        $this->post(route('login.store'), [
+            'email' => 'unknown.operator@hive.test',
+            'password' => 'incorrect-password',
+        ])->assertSessionHasErrors(['email' => $genericMessage]);
 
         $this->assertDatabaseHas('security_logs', [
             'user_id' => $user->id,

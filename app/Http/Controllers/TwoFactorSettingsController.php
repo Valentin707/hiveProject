@@ -9,6 +9,7 @@ use App\Services\TwoFactorTotpCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +34,7 @@ class TwoFactorSettingsController extends Controller
 
         $validated = $request->validate([
             'method' => ['required', 'string', Rule::in(['totp', 'email'])],
+            'current_password' => ['required', 'current_password'],
         ]);
 
         $this->clearSetup($request, $user);
@@ -80,6 +82,7 @@ class TwoFactorSettingsController extends Controller
         try {
             $validated = $request->validate([
                 'code' => ['required', 'digits:6'],
+                'current_password' => ['required', 'current_password'],
             ]);
         } catch (ValidationException $exception) {
             SecurityLogger::log(
@@ -112,7 +115,7 @@ class TwoFactorSettingsController extends Controller
         $user->forceFill([
             'two_factor_method' => $method,
             'two_factor_secret' => $secret,
-            'two_factor_recovery_codes' => $recoveryCodes,
+            'two_factor_recovery_codes' => $this->hashRecoveryCodes($recoveryCodes),
             'two_factor_confirmed_at' => now(),
         ])->save();
 
@@ -138,7 +141,7 @@ class TwoFactorSettingsController extends Controller
         }
 
         $recoveryCodes = $this->generateRecoveryCodes();
-        $user->forceFill(['two_factor_recovery_codes' => $recoveryCodes])->save();
+        $user->forceFill(['two_factor_recovery_codes' => $this->hashRecoveryCodes($recoveryCodes)])->save();
         $request->session()->flash('two_factor_new_recovery_codes', $recoveryCodes);
         SecurityLogger::log('2fa.recovery_codes_regenerated', 'Emergency recovery codes were regenerated.', 'warning', $user);
 
@@ -197,6 +200,15 @@ class TwoFactorSettingsController extends Controller
             static fn (): string => Str::upper(Str::random(10)),
             range(1, 8),
         );
+    }
+
+    /**
+     * @param  array<int, string>  $recoveryCodes
+     * @return array<int, string>
+     */
+    private function hashRecoveryCodes(array $recoveryCodes): array
+    {
+        return array_map(static fn (string $recoveryCode): string => Hash::make($recoveryCode), $recoveryCodes);
     }
 
     private function clearSetup(Request $request, User $user): void

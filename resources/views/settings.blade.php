@@ -44,6 +44,12 @@
                         @error('email') <span class="field-error">{{ $message }}</span> @enderror
                     </div>
 
+                    <div class="field">
+                        <label for="profile_current_password">Confirm current password to change email</label>
+                        <input id="profile_current_password" name="current_password" type="password" autocomplete="current-password">
+                        @error('current_password') <span class="field-error">{{ $message }}</span> @enderror
+                    </div>
+
                     <button class="action" type="submit">Save identity</button>
                 </form>
             </section>
@@ -213,6 +219,11 @@
                         <form method="POST" action="{{ route('settings.2fa.confirm') }}" class="confirm-form">
                             @csrf
                             <div class="field">
+                                <label for="setup_totp_current_password">Confirm current password</label>
+                                <input id="setup_totp_current_password" name="current_password" type="password" autocomplete="current-password" required>
+                                @error('current_password') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+                            <div class="field">
                                 <label for="setup_totp_code">Authenticator code</label>
                                 <input id="setup_totp_code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
                                 @error('code') <span class="field-error">{{ $message }}</span> @enderror
@@ -230,6 +241,11 @@
                         <form method="POST" action="{{ route('settings.2fa.confirm') }}" class="confirm-form">
                             @csrf
                             <div class="field">
+                                <label for="setup_email_current_password">Confirm current password</label>
+                                <input id="setup_email_current_password" name="current_password" type="password" autocomplete="current-password" required>
+                                @error('current_password') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+                            <div class="field">
                                 <label for="setup_email_code">Email confirmation code</label>
                                 <input id="setup_email_code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
                                 @error('code') <span class="field-error">{{ $message }}</span> @enderror
@@ -239,6 +255,11 @@
                     @else
                         <form method="POST" action="{{ route('settings.2fa.enable') }}" class="enable-form">
                             @csrf
+                            <div class="field">
+                                <label for="setup_current_password">Confirm current password</label>
+                                <input id="setup_current_password" name="current_password" type="password" autocomplete="current-password" required>
+                                @error('current_password') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
                             <div class="field">
                                 <label for="two_factor_method">Authentication method</label>
                                 <select id="two_factor_method" name="method" required>

@@ -1,0 +1,128 @@
+<?php
+
+namespace Tests\Feature\Controllers;
+
+use App\Models\Passport\Client;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Laravel\Passport\RefreshToken;
+use Laravel\Passport\Token;
+use Tests\TestCase;
+
+class SettingsControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_settings_page_shows_for_authenticated_user(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('settings.index'))
+            ->assertOk()
+            ->assertViewIs('settings')
+            ->assertViewHas('user', $user);
+    }
+
+    public function test_profile_can_be_updated_and_duplicate_email_is_rejected(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $this->actingAs($user)
+            ->patch(route('settings.profile.update'), [
+                'name' => 'Updated Operator',
+                'email' => 'updated.operator@hive.test',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Updated Operator',
+            'email' => 'updated.operator@hive.test',
+        ]);
+
+        $this->patch(route('settings.profile.update'), [
+            'name' => 'Another Name',
+            'email' => $otherUser->email,
+        ])->assertSessionHasErrors('email');
+    }
+
+    public function test_password_update_requires_current_password_and_confirmation(): void
+    {
+        $user = User::factory()->create(['password' => 'current-password']);
+
+        $this->actingAs($user)
+            ->put(route('settings.password.update'), [
+                'current_password' => 'wrong-password',
+                'password' => 'new-long-password',
+                'password_confirmation' => 'new-long-password',
+            ])->assertSessionHasErrors('current_password');
+
+        $this->put(route('settings.password.update'), [
+            'current_password' => 'current-password',
+            'password' => 'new-long-password',
+            'password_confirmation' => 'new-long-password',
+        ])->assertRedirect();
+
+        $this->assertTrue(password_verify('new-long-password', $user->fresh()->password));
+    }
+
+    public function test_user_can_revoke_owned_oauth_token_and_its_refresh_token(): void
+    {
+        $user = User::factory()->create();
+        $client = $this->createClient();
+        $token = $this->createToken($user, $client);
+        RefreshToken::query()->create([
+            'id' => Str::uuid(),
+            'access_token_id' => $token->id,
+            'revoked' => false,
+        ]);
+
+        $this->actingAs($user)
+            ->delete(route('settings.tokens.revoke', $token->id))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseHas('oauth_refresh_tokens', ['access_token_id' => $token->id, 'revoked' => true]);
+    }
+
+    public function test_user_cannot_revoke_another_users_oauth_token(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $token = $this->createToken($otherUser, $this->createClient());
+
+        $this->actingAs($user)
+            ->delete(route('settings.tokens.revoke', $token->id))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => false]);
+    }
+
+    private function createClient(): Client
+    {
+        return Client::query()->create([
+            'name' => 'HiveTasks',
+            'secret' => 'test-secret',
+            'provider' => null,
+            'redirect_uris' => ['https://tasks.hive.test/auth/callback'],
+            'grant_types' => ['authorization_code', 'refresh_token'],
+            'revoked' => false,
+        ]);
+    }
+
+    private function createToken(User $user, Client $client): Token
+    {
+        return Token::query()->create([
+            'id' => Str::uuid(),
+            'user_id' => $user->id,
+            'client_id' => $client->id,
+            'name' => 'Test token',
+            'scopes' => [],
+            'revoked' => false,
+            'expires_at' => now()->addHour(),
+        ]);
+    }
+}

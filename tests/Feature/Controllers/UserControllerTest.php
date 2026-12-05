@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature\Controllers;
+
+use App\Models\Application;
+use App\Models\Passport\Client;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Laravel\Passport\RefreshToken;
+use Laravel\Passport\Token;
+use Tests\TestCase;
+
+class UserControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_operator_is_forbidden_from_user_management(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('users.index'))
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_create_operator_with_application_clearance(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $application = Application::factory()->create();
+
+        $this->actingAs($admin)
+            ->post(route('users.store'), [
+                'name' => 'New Operator',
+                'email' => 'new.operator@hive.test',
+                'password' => 'long-test-password',
+                'password_confirmation' => 'long-test-password',
+                'role' => User::ROLE_OPERATOR,
+                'application_ids' => [$application->id],
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $operator = User::query()->where('email', 'new.operator@hive.test')->firstOrFail();
+        $this->assertSame(User::ROLE_OPERATOR, $operator->role);
+        $this->assertTrue(Hash::check('long-test-password', $operator->password));
+        $this->assertDatabaseHas('application_user', [
+            'user_id' => $operator->id,
+            'application_id' => $application->id,
+        ]);
+        $this->assertDatabaseHas('security_logs', [
+            'user_id' => $admin->id,
+            'event_type' => 'admin.user_created',
+            'severity' => 'warning',
+        ]);
+    }
+
+    public function test_user_creation_rejects_duplicate_email_and_invalid_role(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $existingUser = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->from(route('users.index'))
+            ->post(route('users.store'), [
+                'name' => 'Duplicate',
+                'email' => $existingUser->email,
+                'password' => 'long-test-password',
+                'password_confirmation' => 'long-test-password',
+                'role' => 'superuser',
+            ])
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHasErrors(['email', 'role']);
+
+        $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_admin_can_toggle_another_users_role_but_cannot_change_own_role(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $operator = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->patch(route('users.role.update', $operator))
+            ->assertRedirect(route('users.index'));
+
+        $this->assertSame(User::ROLE_ADMIN, $operator->fresh()->role);
+
+        $this->patch(route('users.role.update', $admin))->assertForbidden();
+        $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
+    }
+
+    public function test_application_clearance_can_be_updated_only_for_operator_accounts(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $operator = User::factory()->create();
+        $otherAdmin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $application = Application::factory()->create();
+
+        $this->actingAs($admin)
+            ->put(route('users.applications.update', $operator), ['application_ids' => [$application->id]])
+            ->assertRedirect(route('users.index'));
+
+        $this->assertTrue($operator->fresh()->applications()->whereKey($application->id)->exists());
+        $this->put(route('users.applications.update', $otherAdmin), ['application_ids' => []])
+            ->assertForbidden();
+    }
+
+    public function test_deleting_another_user_revokes_oauth_tokens_and_preserves_audit_event(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $operator = User::factory()->create();
+        $client = Client::query()->create([
+            'name' => 'HiveTasks',
+            'secret' => 'test-secret',
+            'provider' => null,
+            'redirect_uris' => ['https://tasks.hive.test/auth/callback'],
+            'grant_types' => ['authorization_code', 'refresh_token'],
+            'revoked' => false,
+        ]);
+        $token = Token::query()->create([
+            'id' => Str::uuid(),
+            'user_id' => $operator->id,
+            'client_id' => $client->id,
+            'name' => 'Operator token',
+            'scopes' => [],
+            'revoked' => false,
+        ]);
+        RefreshToken::query()->create([
+            'id' => Str::uuid(),
+            'access_token_id' => $token->id,
+            'revoked' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('users.destroy', $operator))
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseMissing('users', ['id' => $operator->id]);
+        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseHas('oauth_refresh_tokens', ['access_token_id' => $token->id, 'revoked' => true]);
+        $this->assertDatabaseHas('security_logs', [
+            'user_id' => $admin->id,
+            'event_type' => 'admin.user_deleted',
+            'severity' => 'warning',
+        ]);
+    }
+
+    public function test_admin_cannot_delete_self(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)
+            ->delete(route('users.destroy', $admin))
+            ->assertForbidden();
+
+        $this->assertModelExists($admin);
+    }
+
+    public function test_role_downgrade_takes_effect_on_the_next_authenticated_request(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMIN,
+            'password' => 'admin-password',
+        ]);
+
+        $this->post(route('login.store'), [
+            'email' => $admin->email,
+            'password' => 'admin-password',
+        ])->assertRedirect('/');
+
+        DB::table('users')->where('id', $admin->id)->update(['role' => User::ROLE_OPERATOR]);
+        Auth::forgetGuards();
+
+        $this->get(route('users.index'))->assertForbidden();
+    }
+}

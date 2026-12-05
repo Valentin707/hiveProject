@@ -137,10 +137,19 @@ class LoginController extends Controller
                     ->where('revoked', false)
                     ->update(['revoked' => true]);
 
-                return Token::query()
+                $revokedAccessTokens = Token::query()
                     ->where('user_id', $user->getKey())
                     ->where('revoked', false)
                     ->update(['revoked' => true]);
+
+                if (config('session.driver') === 'database') {
+                    DB::connection(config('session.connection'))
+                        ->table(config('session.table'))
+                        ->where('user_id', $user->getKey())
+                        ->delete();
+                }
+
+                return $revokedAccessTokens;
             });
 
             SecurityLogger::log(

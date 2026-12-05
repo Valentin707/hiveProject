@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\SecurityLogger;
 use App\Services\TwoFactorEmailCode;
+use App\Services\TwoFactorTotpCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -19,6 +20,7 @@ class TwoFactorSettingsController extends Controller
     public function __construct(
         private readonly TwoFactorEmailCode $emailCodes,
         private readonly Google2FA $google2fa,
+        private readonly TwoFactorTotpCode $totpCodes,
     ) {}
 
     public function enable(Request $request): RedirectResponse
@@ -183,7 +185,7 @@ class TwoFactorSettingsController extends Controller
 
         $secret = Crypt::decryptString($encryptedSecret);
 
-        return (bool) $this->google2fa->verifyKey($secret, $code, 1);
+        return $this->totpCodes->verifyAndConsumeSetup($user, $secret, $code);
     }
 
     /**

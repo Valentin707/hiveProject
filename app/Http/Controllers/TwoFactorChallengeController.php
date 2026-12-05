@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\SecurityLogger;
 use App\Services\TwoFactorEmailCode;
+use App\Services\TwoFactorTotpCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,13 +13,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use PragmaRX\Google2FA\Google2FA;
 
 class TwoFactorChallengeController extends Controller
 {
     public function __construct(
         private readonly TwoFactorEmailCode $emailCodes,
-        private readonly Google2FA $google2fa,
+        private readonly TwoFactorTotpCode $totpCodes,
     ) {}
 
     public function show(Request $request): View|RedirectResponse
@@ -180,9 +180,7 @@ class TwoFactorChallengeController extends Controller
             return $this->emailCodes->consume($user, 'login', $code) ? 'Email OTP' : null;
         }
 
-        $secret = $user->two_factor_secret;
-
-        if (is_string($secret) && $secret !== '' && $this->google2fa->verifyKey($secret, $code, 1)) {
+        if ($this->totpCodes->verifyAndConsume($user, $code)) {
             return 'TOTP';
         }
 

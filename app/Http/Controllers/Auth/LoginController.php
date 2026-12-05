@@ -10,7 +10,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Laravel\Passport\RefreshToken;
+use Laravel\Passport\Token;
 use Throwable;
 
 class LoginController extends Controller
@@ -121,9 +124,32 @@ class LoginController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $revokedTokenCount = 0;
 
         if ($user instanceof User) {
-            SecurityLogger::log('auth.logout', 'Operator signed out.', 'info', $user);
+            $revokedTokenCount = DB::transaction(function () use ($user): int {
+                $userTokenIds = Token::query()
+                    ->where('user_id', $user->getKey())
+                    ->select('id');
+
+                RefreshToken::query()
+                    ->whereIn('access_token_id', $userTokenIds)
+                    ->where('revoked', false)
+                    ->update(['revoked' => true]);
+
+                return Token::query()
+                    ->where('user_id', $user->getKey())
+                    ->where('revoked', false)
+                    ->update(['revoked' => true]);
+            });
+
+            SecurityLogger::log(
+                'auth.global_logout',
+                'Operator signed out globally and active OAuth credentials were revoked.',
+                'info',
+                $user,
+                ['revoked_access_token_count' => $revokedTokenCount],
+            );
         }
 
         Auth::logout();

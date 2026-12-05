@@ -13,10 +13,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:5,1')->name('login.store');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login')->name('login.store');
     Route::get('/2fa/challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.challenge');
-    Route::post('/2fa/challenge', [TwoFactorChallengeController::class, 'verify'])->middleware('throttle:5,1')->name('two-factor.verify');
-    Route::post('/2fa/challenge/email', [TwoFactorChallengeController::class, 'sendEmailCode'])->middleware('throttle:3,10')->name('two-factor.challenge.email');
+    Route::post('/2fa/challenge', [TwoFactorChallengeController::class, 'verify'])->middleware('throttle:two-factor')->name('two-factor.verify');
+    Route::post('/2fa/challenge/email', [TwoFactorChallengeController::class, 'sendEmailCode'])->middleware('throttle:two-factor')->name('two-factor.challenge.email');
 });
 
 Route::middleware(['auth', 'auth.session'])->group(function (): void {

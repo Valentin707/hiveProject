@@ -54,7 +54,7 @@ class PruneDuplicateOAuthTokensTest extends TestCase
 
     private function createClient(string $name = 'HiveTasks'): Client
     {
-        return Client::query()->create([
+        return Client::query()->forceCreate([
             'name' => $name,
             'secret' => 'client-secret',
             'provider' => null,

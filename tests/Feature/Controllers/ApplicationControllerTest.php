@@ -120,7 +120,7 @@ class ApplicationControllerTest extends TestCase
     public function test_secret_rotation_returns_plaintext_once_and_persists_only_a_hash(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => 'old-secret-value',
             'provider' => null,

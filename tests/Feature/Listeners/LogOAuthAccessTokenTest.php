@@ -57,7 +57,7 @@ class LogOAuthAccessTokenTest extends TestCase
 
     private function createClient(): Client
     {
-        return Client::query()->create([
+        return Client::query()->forceCreate([
             'name' => 'HiveTasks OAuth',
             'secret' => 'client-secret',
             'provider' => null,

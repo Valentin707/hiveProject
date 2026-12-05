@@ -51,9 +51,11 @@ class ApplicationController extends Controller
                 'health_check_url' => $validated['health_check_url'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'sort_order' => $validated['sort_order'],
+            ]);
+            $application->forceFill([
                 'is_active' => $validated['is_active'],
                 'oauth_client_id' => $autoGenerateClient ? null : ($validated['oauth_client_id'] ?? null),
-            ]);
+            ])->save();
 
             if ($autoGenerateClient) {
                 $client = $this->clientRepository->createAuthorizationCodeGrantClient(
@@ -61,7 +63,7 @@ class ApplicationController extends Controller
                     [$redirectUri],
                 );
 
-                $application->update(['oauth_client_id' => $client->getKey()]);
+                $application->forceFill(['oauth_client_id' => $client->getKey()])->save();
                 $generatedCredentials = $this->credentials($client, $redirectUri);
             }
         });
@@ -90,7 +92,7 @@ class ApplicationController extends Controller
                     [$redirectUri],
                 );
 
-                $application->update(['oauth_client_id' => $client->getKey()]);
+                $application->forceFill(['oauth_client_id' => $client->getKey()])->save();
             } elseif (! $this->clientRepository->regenerateSecret($client)) {
                 throw new RuntimeException('The Passport client secret could not be rotated.');
             }
@@ -114,7 +116,16 @@ class ApplicationController extends Controller
     public function update(Request $request, Application $application): RedirectResponse
     {
         $validated = $request->validate($this->rules());
-        $application->fill($validated)->save();
+        $application->fill([
+            'name' => $validated['name'],
+            'url' => $validated['url'],
+            'health_check_url' => $validated['health_check_url'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'sort_order' => $validated['sort_order'],
+        ])->forceFill([
+            'is_active' => $validated['is_active'],
+            'oauth_client_id' => $validated['oauth_client_id'] ?? null,
+        ])->save();
 
         return to_route('applications.index')->with('status', 'Satellite application updated.');
     }
@@ -128,7 +139,7 @@ class ApplicationController extends Controller
 
     public function toggle(Application $application): RedirectResponse
     {
-        $application->update(['is_active' => ! $application->is_active]);
+        $application->forceFill(['is_active' => ! $application->is_active])->save();
 
         return to_route('applications.index')->with(
             'status',

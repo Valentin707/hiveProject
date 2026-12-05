@@ -150,7 +150,7 @@ class LoginControllerTest extends TestCase
     {
         $user = User::factory()->create();
         $otherUser = User::factory()->create();
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => 'hashed-client-secret',
             'provider' => null,

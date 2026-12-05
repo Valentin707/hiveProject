@@ -48,8 +48,8 @@ class UserController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'],
         ]);
+        $user->forceFill(['role' => $validated['role']])->save();
         $user->applications()->sync($validated['application_ids'] ?? []);
         SecurityLogger::log('admin.user_created', "Created {$user->role} account {$user->name}.", 'warning', $request->user(), [
             'target_user_id' => $user->getKey(),

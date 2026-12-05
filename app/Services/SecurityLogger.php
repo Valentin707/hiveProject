@@ -25,6 +25,7 @@ class SecurityLogger
         }
 
         $request = app()->bound('request') ? request() : null;
+        $sanitizedMetadata = self::sanitizeMetadata($metadata);
 
         try {
             SecurityLog::query()->create([
@@ -34,11 +35,32 @@ class SecurityLogger
                 'description' => Str::limit($description, 255, ''),
                 'ip_address' => $request?->ip(),
                 'user_agent' => $request?->userAgent(),
-                'metadata' => $metadata === [] ? null : $metadata,
+                'metadata' => $sanitizedMetadata === [] ? null : $sanitizedMetadata,
                 'created_at' => now(),
             ]);
         } catch (Throwable $exception) {
             report($exception);
         }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $metadata
+     * @return array<array-key, mixed>
+     */
+    private static function sanitizeMetadata(array $metadata): array
+    {
+        $sanitized = [];
+
+        foreach ($metadata as $key => $value) {
+            $normalizedKey = strtolower(preg_replace('/[^a-z]/i', '', (string) $key) ?? '');
+
+            if (preg_match('/password|secret|otp|onetime|code|token|authorization|cookie|recovery|credential|privatekey|apikey|bearer/', $normalizedKey) === 1) {
+                continue;
+            }
+
+            $sanitized[$key] = is_array($value) ? self::sanitizeMetadata($value) : $value;
+        }
+
+        return $sanitized;
     }
 }

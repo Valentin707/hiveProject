@@ -25,6 +25,51 @@ class UserControllerTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_operator_is_forbidden_from_all_administration_actions(): void
+    {
+        $operator = User::factory()->create();
+        $targetUser = User::factory()->create();
+        $application = Application::factory()->create();
+        $applicationInput = [
+            'name' => 'HiveNode',
+            'url' => 'https://node.hive.test',
+            'health_check_url' => null,
+            'description' => 'Registry authorization test',
+            'sort_order' => 1,
+            'is_active' => true,
+            'oauth_client_id' => null,
+        ];
+        $userInput = [
+            'name' => 'Unauthorized User',
+            'email' => 'unauthorized@hive.test',
+            'password' => 'long-test-password',
+            'password_confirmation' => 'long-test-password',
+            'role' => User::ROLE_OPERATOR,
+        ];
+
+        $actions = [
+            ['get', route('users.index')],
+            ['post', route('users.store'), $userInput],
+            ['patch', route('users.role.update', $targetUser)],
+            ['put', route('users.applications.update', $targetUser), ['application_ids' => []]],
+            ['delete', route('users.destroy', $targetUser)],
+            ['get', route('applications.index')],
+            ['post', route('applications.store'), $applicationInput],
+            ['put', route('applications.update', $application), $applicationInput],
+            ['patch', route('applications.toggle', $application)],
+            ['delete', route('applications.destroy', $application)],
+            ['post', route('applications.rotate-secret', $application)],
+            ['get', route('audit-logs.index')],
+            ['delete', route('audit-logs.prune')],
+        ];
+
+        $this->actingAs($operator);
+
+        foreach ($actions as $action) {
+            $this->call($action[0], $action[1], $action[2] ?? [])->assertForbidden();
+        }
+    }
+
     public function test_admin_can_create_operator_with_application_clearance(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
@@ -150,7 +195,7 @@ class UserControllerTest extends TestCase
 
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $operator = User::factory()->create();
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => 'test-secret',
             'provider' => null,
@@ -219,7 +264,7 @@ class UserControllerTest extends TestCase
 
     private function createClient(): Client
     {
-        return Client::query()->create([
+        return Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => 'test-secret',
             'provider' => null,

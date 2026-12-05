@@ -25,7 +25,7 @@ class ApplicationSeeder extends Seeder
         ];
 
         foreach ($applications as $sortOrder => $application) {
-            Application::query()->create([
+            Application::query()->forceCreate([
                 ...$application,
                 'url' => 'https://hive.test',
                 'sort_order' => $sortOrder,

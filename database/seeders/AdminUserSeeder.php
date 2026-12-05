@@ -37,8 +37,9 @@ class AdminUserSeeder extends Seeder
             'name' => config('hive.admin.name', 'Hive Administrator'),
             'email' => $email,
             'password' => $password,
+        ])->forceFill([
             'email_verified_at' => now(),
             'role' => User::ROLE_ADMIN,
-        ]);
+        ])->save();
     }
 }

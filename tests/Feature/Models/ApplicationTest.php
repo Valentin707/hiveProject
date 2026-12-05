@@ -33,4 +33,17 @@ class ApplicationTest extends TestCase
         $this->assertTrue($application->users()->whereKey($user->id)->exists());
         $this->assertTrue($user->applications()->whereKey($application->id)->exists());
     }
+
+    public function test_mass_assignment_cannot_change_activation_or_oauth_client_link(): void
+    {
+        $application = Application::factory()->create(['is_active' => false]);
+
+        $application->fill([
+            'is_active' => true,
+            'oauth_client_id' => 'attacker-controlled-client-id',
+        ])->save();
+
+        $this->assertFalse($application->fresh()->is_active);
+        $this->assertNull($application->fresh()->oauth_client_id);
+    }
 }

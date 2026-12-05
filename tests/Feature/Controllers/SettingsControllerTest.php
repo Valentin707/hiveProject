@@ -26,6 +26,49 @@ class SettingsControllerTest extends TestCase
             ->assertViewHas('user', $user);
     }
 
+    public function test_every_settings_action_requires_authentication(): void
+    {
+        $actions = [
+            ['get', route('settings.index')],
+            ['patch', route('settings.profile.update')],
+            ['put', route('settings.password.update')],
+            ['delete', route('settings.tokens.revoke', 'missing-token')],
+            ['post', route('settings.2fa.enable')],
+            ['post', route('settings.2fa.confirm')],
+            ['post', route('settings.2fa.recovery-codes')],
+            ['post', route('settings.2fa.disable')],
+        ];
+
+        foreach ($actions as [$method, $url]) {
+            $this->call($method, $url)->assertRedirect(route('login'));
+        }
+    }
+
+    public function test_user_only_sees_their_own_security_logs(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $ownLog = $user->securityLogs()->create([
+            'event_type' => 'auth.login',
+            'severity' => 'info',
+            'description' => 'Own security event.',
+            'created_at' => now(),
+        ]);
+        $otherLog = $otherUser->securityLogs()->create([
+            'event_type' => 'auth.login',
+            'severity' => 'info',
+            'description' => 'Other security event.',
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('settings.index'))
+            ->assertOk()
+            ->assertViewHas('securityLogs', fn ($logs): bool => $logs->count() === 1 && $logs->first()->is($ownLog));
+
+        $this->assertModelExists($otherLog);
+    }
+
     public function test_profile_can_be_updated_and_duplicate_email_is_rejected(): void
     {
         $user = User::factory()->create();
@@ -145,7 +188,7 @@ class SettingsControllerTest extends TestCase
 
     private function createClient(): Client
     {
-        return Client::query()->create([
+        return Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => 'test-secret',
             'provider' => null,

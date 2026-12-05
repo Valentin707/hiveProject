@@ -31,4 +31,27 @@ class SecurityLoggerTest extends TestCase
 
         SecurityLogger::log('security.event', 'Description', 'debug');
     }
+
+    public function test_log_scrubs_secret_fields_from_nested_metadata(): void
+    {
+        SecurityLogger::log('security.event', 'Sensitive metadata test.', 'warning', null, [
+            'password' => 'plain-password',
+            'two_factor_secret' => 'totp-secret',
+            'otp_code' => '123456',
+            'oauth' => [
+                'access_token' => 'access-token-value',
+                'client_secret' => 'client-secret-value',
+                'recovery_codes' => ['recovery-code-value'],
+                'client_id' => 'public-client-id',
+            ],
+            'method' => 'password',
+        ]);
+
+        $log = SecurityLog::query()->where('event_type', 'security.event')->firstOrFail();
+
+        $this->assertSame([
+            'oauth' => ['client_id' => 'public-client-id'],
+            'method' => 'password',
+        ], $log->metadata);
+    }
 }

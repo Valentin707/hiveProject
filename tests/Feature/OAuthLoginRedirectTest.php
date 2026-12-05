@@ -23,7 +23,7 @@ class OAuthLoginRedirectTest extends TestCase
             'password' => 'secret-password',
         ]);
 
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => 'client-secret',
             'provider' => null,
@@ -70,7 +70,7 @@ class OAuthLoginRedirectTest extends TestCase
             'two_factor_secret' => $secret,
             'two_factor_confirmed_at' => now(),
         ]);
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => 'client-secret',
             'provider' => null,
@@ -245,7 +245,7 @@ class OAuthLoginRedirectTest extends TestCase
         ?string $secret = 'client-secret',
         array $redirectUris = ['https://tasks.hive.test/auth/callback'],
     ): Client {
-        return Client::query()->create([
+        return Client::query()->forceCreate([
             'name' => 'HiveTasks',
             'secret' => $secret,
             'provider' => null,

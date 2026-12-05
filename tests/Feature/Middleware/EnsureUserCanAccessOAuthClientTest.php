@@ -17,7 +17,7 @@ class EnsureUserCanAccessOAuthClientTest extends TestCase
     public function test_operator_without_clearance_is_blocked_and_critical_event_is_logged(): void
     {
         $operator = User::factory()->create();
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks OAuth',
             'secret' => 'client-secret',
             'provider' => null,
@@ -49,7 +49,7 @@ class EnsureUserCanAccessOAuthClientTest extends TestCase
             'role' => User::ROLE_ADMIN,
             'password' => 'admin-password',
         ]);
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks OAuth',
             'secret' => 'client-secret',
             'provider' => null,
@@ -86,7 +86,7 @@ class EnsureUserCanAccessOAuthClientTest extends TestCase
     public function test_inactive_application_is_blocked_even_for_an_admin(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
-        $client = Client::query()->create([
+        $client = Client::query()->forceCreate([
             'name' => 'HiveTasks OAuth',
             'secret' => 'client-secret',
             'provider' => null,

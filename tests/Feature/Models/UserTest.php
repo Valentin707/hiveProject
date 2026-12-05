@@ -43,6 +43,21 @@ class UserTest extends TestCase
         $this->assertTrue($user->fresh()->hasEnabledTwoFactor());
     }
 
+    public function test_mass_assignment_cannot_change_role_or_two_factor_secrets(): void
+    {
+        $user = User::factory()->create(['role' => User::ROLE_OPERATOR]);
+
+        $user->fill([
+            'role' => User::ROLE_ADMIN,
+            'two_factor_secret' => 'attacker-controlled-secret',
+            'two_factor_recovery_codes' => ['attacker-controlled-code'],
+        ])->save();
+
+        $this->assertSame(User::ROLE_OPERATOR, $user->fresh()->role);
+        $this->assertNull($user->fresh()->two_factor_secret);
+        $this->assertNull($user->fresh()->two_factor_recovery_codes);
+    }
+
     public function test_operator_can_access_only_assigned_applications_and_admin_can_access_all(): void
     {
         $operator = User::factory()->create();

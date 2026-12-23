@@ -23,10 +23,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Prepare SQLite test environment
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-          touch database/database.sqlite
+        run: cp .env.example .env && php artisan key:generate && touch database/database.sqlite
 
       - name: Run tests
         run: php artisan test
@@ -46,7 +43,7 @@ jobs:
       - name: Deploy files to VPS
         uses: burnett01/rsync-deployments@7.0.2
         with:
-          switches: -avzr --delete --exclude='.env' --exclude='.git' --exclude='node_modules' --exclude='storage/*' --exclude='database/database.sqlite'
+          switches: -avzr --delete --exclude='.env' --exclude='.git/' --exclude='node_modules/' --exclude='storage/' --exclude='shared/' --exclude='database/database.sqlite'
           path: ./
           remote_path: ${{ secrets.VPS_APP_PATH }}
           remote_host: ${{ secrets.VPS_HOST }}
@@ -62,8 +59,11 @@ jobs:
           script_stop: true
           script: |
             cd "${{ secrets.VPS_APP_PATH }}"
+            rm -rf storage
+            ln -sfn "${{ secrets.VPS_APP_PATH }}/shared/.env" .env
+            ln -sfn "${{ secrets.VPS_APP_PATH }}/shared/storage" storage
             composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+            php artisan storage:link --force || true
             php artisan migrate --force
-            php artisan config:cache
-            php artisan route:cache
-            php artisan view:cache
+            php artisan optimize
+            sudo systemctl reload php8.3-fpm

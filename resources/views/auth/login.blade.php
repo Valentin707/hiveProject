@@ -34,6 +34,8 @@
             <button type="submit">System Authenticate</button>
         </form>
 
+        <a class="recovery-link" href="{{ route('password.recovery') }}">Recover with a recovery code</a>
+
         <p class="footer">CENTRAL AUTHORIZATION GATEWAY</p>
     </main>
 

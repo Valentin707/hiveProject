@@ -3,6 +3,7 @@
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordRecoveryController;
 use App\Http\Controllers\ClusterHealthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SettingsController;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login')->name('login.store');
+    Route::get('/password/recovery', [PasswordRecoveryController::class, 'show'])->name('password.recovery');
+    Route::post('/password/recovery', [PasswordRecoveryController::class, 'store'])->middleware('throttle:password-recovery')->name('password.recovery.store');
     Route::get('/2fa/challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.challenge');
     Route::post('/2fa/challenge', [TwoFactorChallengeController::class, 'verify'])->middleware('throttle:two-factor')->name('two-factor.verify');
     Route::post('/2fa/challenge/email', [TwoFactorChallengeController::class, 'sendEmailCode'])->middleware('throttle:two-factor')->name('two-factor.challenge.email');
@@ -27,6 +30,9 @@ Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::patch('/settings/profile', [SettingsController::class, 'updateProfile'])->name('settings.profile.update');
     Route::put('/settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password.update');
+    Route::post('/settings/password-recovery-codes', [SettingsController::class, 'generatePasswordRecoveryCodes'])
+        ->middleware('throttle:5,1')
+        ->name('settings.password-recovery-codes');
     Route::delete('/settings/tokens/{tokenId}', [SettingsController::class, 'revokeToken'])->name('settings.tokens.revoke');
     Route::post('/settings/2fa/enable', [TwoFactorSettingsController::class, 'enable'])->middleware('throttle:5,1')->name('settings.2fa.enable');
     Route::post('/settings/2fa/confirm', [TwoFactorSettingsController::class, 'confirm'])->middleware('throttle:5,1')->name('settings.2fa.confirm');

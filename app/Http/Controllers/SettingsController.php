@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PasswordRecoveryCodes;
 use App\Services\RevokeUserSessionsAndTokens;
+use App\Services\SecurityLogger;
 use App\Services\TwoFactorEmailCode;
 use App\Services\TwoFactorQrCode;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,7 +83,30 @@ class SettingsController extends Controller
             'twoFactorSetupSecret' => $setupSecret,
             'twoFactorSetupQrSvg' => $setupQrSvg,
             'newRecoveryCodes' => $request->session()->get('two_factor_new_recovery_codes'),
+            'newPasswordRecoveryCodes' => $request->session()->get('password_recovery_new_codes'),
         ]);
+    }
+
+    public function generatePasswordRecoveryCodes(Request $request, PasswordRecoveryCodes $recoveryCodes): RedirectResponse
+    {
+        $request->validate([
+            'current_password' => ['required', 'current_password'],
+        ]);
+
+        $codes = $recoveryCodes->generate();
+        $request->user()->forceFill([
+            'password_recovery_codes' => $recoveryCodes->hash($codes),
+        ])->save();
+
+        $request->session()->flash('password_recovery_new_codes', $codes);
+        SecurityLogger::log(
+            'password.recovery_codes_regenerated',
+            'One-time password recovery codes were generated or regenerated.',
+            'warning',
+            $request->user(),
+        );
+
+        return back()->with('status', 'Password recovery codes generated. Save them now; they will not be shown again.');
     }
 
     public function updateProfile(Request $request): RedirectResponse

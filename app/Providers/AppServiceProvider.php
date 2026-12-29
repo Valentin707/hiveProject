@@ -73,6 +73,20 @@ class AppServiceProvider extends ServiceProvider
                 });
         });
 
+        RateLimiter::for('password-recovery', function (Request $request): Limit {
+            $key = Str::transliterate(
+                Str::lower((string) $request->input('email', '')).'|'.$request->ip(),
+            );
+
+            return Limit::perMinute(5)
+                ->by($key)
+                ->response(fn (Request $request, array $headers): Response => $this->rateLimitResponse(
+                    $headers,
+                    'password.recovery_rate_limited',
+                    User::query()->where('email', $request->input('email'))->first(),
+                ));
+        });
+
         $this->app->booted(function (): void {
             Route::getRoutes()
                 ->getByName('passport.authorizations.authorize')

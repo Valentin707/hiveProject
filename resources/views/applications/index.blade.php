@@ -34,7 +34,7 @@
                     </div>
                     <button class="copy-env-action" type="button" data-copy-env="generated-oauth-env">Copy .env</button>
                 </div>
-                <pre class="env-snippet"><code id="generated-oauth-env">HIVE_BASE_URL=https://hub.hive.test
+                <pre class="env-snippet"><code id="generated-oauth-env">HIVE_BASE_URL={{ rtrim(config('app.url'), '/') }}
 HIVE_CLIENT_ID={{ $generatedOAuthCredentials['client_id'] }}
 HIVE_CLIENT_SECRET={{ $generatedOAuthCredentials['plain_secret'] }}
 HIVE_REDIRECT_URI={{ $generatedOAuthCredentials['redirect_uri'] }}</code></pre>
